@@ -2,6 +2,7 @@
 import "../styles/global.css";
 interface Props { title?: string; description?: string; }
 const { title = "H-MAX Fee Billing System", description = "H-MAX Coaching & Consultancy fee management." } = Astro.props;
+const currentPath = Astro.url.pathname;
 ---
 <!doctype html>
 <html lang="en">
@@ -21,9 +22,9 @@ const { title = "H-MAX Fee Billing System", description = "H-MAX Coaching & Cons
           <span><strong>H-MAX</strong><small>FEE BILLING</small></span>
         </a>
         <div class="side-label">WORKSPACE</div>
-        <a class="side-link active" href="/" aria-current="page"><span>▦</span> Overview</a>
+        <a class:list={["side-link", { active: currentPath === "/" }]} href="/" aria-current={currentPath === "/" ? "page" : undefined}><span>▦</span> Overview</a>
         <div class="side-label">MANAGEMENT</div>
-        <a class="side-link" href="/students"><span>♙</span> Students</a>
+        <a class:list={["side-link", { active: currentPath.startsWith("/students") }]} href="/students" aria-current={currentPath.startsWith("/students") ? "page" : undefined}><span>♙</span> Students</a>
         <a class="side-link" href="/#billing"><span>▤</span> Monthly billing</a>
         <a class="side-link" href="/#payments"><span>₹</span> Payments & receipts</a>
         <a class="side-link" href="/#staff"><span>♧</span> Staff & access</a>
