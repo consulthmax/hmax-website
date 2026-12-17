@@ -1,0 +1,62 @@
+---
+import SiteLayout from "../layouts/SiteLayout.astro";
+---
+<SiteLayout title="Monthly Billing | H-MAX Fee Billing System" description="Generate monthly tuition fee charges for active H-MAX students.">
+  <div class="page">
+    <header class="heading"><div><p class="eyebrow">MANAGEMENT / BILLING</p><h1>Monthly billing</h1><p class="muted">Create one monthly fee charge for each eligible active student.</p></div><span class="currency">INR · Asia/Kolkata</span></header>
+    <section class="panel controls">
+      <div><label for="billing-month">Billing month</label><input id="billing-month" type="month" min="2027-04" value="2027-04" /></div>
+      <div class="policy"><small>Default fee policy</small><strong>₹700 / student</strong><small>Effective 1 April 2027 · Individual fee overrides apply</small></div>
+      <button id="run-billing" class="primary">Generate monthly bills</button>
+    </section>
+    <section class="metrics">
+      <article><small>Eligible students</small><strong id="eligible">—</strong></article>
+      <article><small>New bills created</small><strong id="created">—</strong></article>
+      <article><small>Total billed</small><strong id="total">—</strong></article>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><div><p class="eyebrow">BILLING RUN HISTORY</p><h2>Recent monthly runs</h2></div><button id="refresh" class="quiet">Refresh</button></div>
+      <div id="message" class="message" role="status">Billing is ready. Select a month and generate bills.</div>
+      <div class="table-wrap"><table><thead><tr><th>Month</th><th>Run date</th><th>Students</th><th>Total billed</th><th>Status</th></tr></thead><tbody id="runs"><tr><td colspan="5">No billing runs loaded.</td></tr></tbody></table></div>
+    </section>
+    <p class="note">Safety: bills are created only for active accounts whose billing start date has arrived. A student is charged at most once per month. Historical charges are never deleted, and outstanding dues do not automatically suspend coaching.</p>
+  </div>
+</SiteLayout>
+<script>
+const monthInput=document.querySelector<HTMLInputElement>("#billing-month")!;
+const runButton=document.querySelector<HTMLButtonElement>("#run-billing")!;
+const message=document.querySelector<HTMLDivElement>("#message")!;
+const money=(n:number)=>"₹"+Number(n||0).toLocaleString("en-IN");
+function setMessage(text:string,state="info"){message.textContent=text;message.dataset.state=state;}
+async function loadRuns(){
+ try{
+  const r=await fetch("/api/billing",{credentials:"same-origin",headers:{Accept:"application/json"}});
+  const d=await r.json(); if(!r.ok) throw new Error(d.error||"Could not load billing history.");
+  const body=document.querySelector<HTMLTableSectionElement>("#runs")!; body.replaceChildren();
+  const runs=Array.isArray(d.runs)?d.runs:[];
+  if(!runs.length){const tr=document.createElement("tr");const td=document.createElement("td");td.colSpan=5;td.textContent="No billing runs yet.";tr.append(td);body.append(tr);}
+  for(const run of runs){const tr=document.createElement("tr");for(const v of [run.billingMonth,run.runDate?new Date(run.runDate).toLocaleDateString("en-IN"):"—",String(run.studentsProcessed??0),money(run.totalBilled),run.runStatus||"—"]){const td=document.createElement("td");td.textContent=v;tr.append(td);}body.append(tr);}
+ }catch(e){setMessage(e instanceof Error?e.message:"Could not load billing history.","error");}
+}
+runButton.addEventListener("click",async()=>{
+ const month=monthInput.value;
+ if(!month){setMessage("Please select a billing month.","error");return;}
+ if(month<"2027-04"){setMessage("Monthly billing starts from April 2027. Earlier dues must be entered through an approved opening-balance process.","error");return;}
+ if(!confirm("Generate monthly bills for "+month+"? Each eligible student will be charged only once for this month."))return;
+ runButton.disabled=true;runButton.textContent="Processing…";setMessage("Generating bills. Please keep this page open.");
+ try{
+  const r=await fetch("/api/billing",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({billingMonth:month})});
+  const d=await r.json();if(!r.ok)throw new Error(d.error||"Billing could not be completed.");
+  document.querySelector("#eligible")!.textContent=String(d.studentsProcessed??0);
+  document.querySelector("#created")!.textContent=String(d.newBillsCreated??0);
+  document.querySelector("#total")!.textContent=money(d.totalBilled??0);
+  setMessage(d.message||"Monthly billing run completed.","success");await loadRuns();
+ }catch(e){setMessage(e instanceof Error?e.message:"Billing failed. Check the ledger before retrying.","error");}
+ finally{runButton.disabled=false;runButton.textContent="Generate monthly bills";}
+});
+document.querySelector("#refresh")?.addEventListener("click",()=>void loadRuns());
+void loadRuns();
+</script>
+<style>
+.page{max-width:1200px;margin:auto;padding:32px 34px;color:#17243a}.heading,.panel-head{display:flex;align-items:center;justify-content:space-between;gap:16px}.eyebrow{margin:0 0 8px;color:#8292a8;font-size:9px;letter-spacing:1.5px;font-weight:800}h1{font-size:30px;margin:0;letter-spacing:-.7px}h2{font-size:18px;margin:0}.muted{font-size:13px;color:#748399}.currency{font-size:10px;background:#e9eef6;color:#526780;padding:8px 10px;border-radius:7px}.panel,.metrics article{background:white;border:1px solid #e7ecf3;border-radius:12px;box-shadow:0 3px 14px #1d355708}.panel{padding:22px;margin:22px 0}.controls{display:flex;align-items:end;gap:22px;flex-wrap:wrap}.controls>div:first-child{min-width:180px}label,.policy small{display:block;color:#75849a;font-size:10px;margin-bottom:7px}input{padding:11px;border:1px solid #dce3ed;border-radius:7px;color:#243b5a;font:13px Arial}.policy{display:flex;flex-direction:column;gap:3px;flex:1}.policy strong{font-size:19px;color:#173967}.primary{border:0;border-radius:8px;background:#173967;color:white;padding:12px 16px;font-weight:700;cursor:pointer}.primary:disabled{opacity:.6}.quiet{border:1px solid #dce3ed;background:#fff;border-radius:7px;padding:8px 12px;color:#40536c;cursor:pointer}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}.metrics article{padding:17px}.metrics small,.metrics strong{display:block}.metrics small{color:#78879b;font-size:11px}.metrics strong{font-size:23px;margin-top:8px;color:#173967}.message{padding:12px;border-radius:7px;background:#f1f5fa;color:#526780;font-size:11px;margin:16px 0}.message[data-state=error]{background:#fff0ef;color:#a13b35}.message[data-state=success]{background:#edf7f1;color:#26734c}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}th{background:#f7f9fc;color:#718096;font-size:10px;padding:11px}td{padding:13px 11px;border-bottom:1px solid #edf0f5;font-size:11px;color:#46566c}.note{font-size:10px;line-height:1.7;color:#78879b}@media(max-width:650px){.page{padding:22px 14px}.heading{align-items:flex-start;flex-direction:column}.controls{align-items:stretch;flex-direction:column}.metrics{gap:8px}.metrics article{padding:12px}.metrics strong{font-size:18px}.panel{padding:15px}}
+</style>
