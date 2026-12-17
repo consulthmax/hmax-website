@@ -25,9 +25,9 @@ const currentPath = Astro.url.pathname;
         <a class:list={["side-link", { active: currentPath === "/" }]} href="/" aria-current={currentPath === "/" ? "page" : undefined}><span>▦</span> Overview</a>
         <div class="side-label">MANAGEMENT</div>
         <a class:list={["side-link", { active: currentPath.startsWith("/students") }]} href="/students" aria-current={currentPath.startsWith("/students") ? "page" : undefined}><span>♙</span> Students</a>
-        <a class="side-link" href="/#billing"><span>▤</span> Monthly billing</a>
-        <a class="side-link" href="/#payments"><span>₹</span> Payments & receipts</a>
-        <a class="side-link" href="/#staff"><span>♧</span> Staff & access</a>
+        <a class:list={["side-link", { active: currentPath.startsWith("/billing") }]} href="/billing"><span>▤</span> Monthly billing</a>
+        <a class:list={["side-link", { active: currentPath.startsWith("/payments") }]} href="/payments"><span>₹</span> Payments & receipts</a>
+        <a class:list={["side-link", { active: currentPath.startsWith("/staff") }]} href="/staff"><span>♧</span> Staff & access</a>
         <div class="sidebar-bottom">
           <span class="secure-dot"></span>
           <span><strong>Private workspace</strong><small>Access-controlled data</small></span>
