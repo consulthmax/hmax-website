@@ -19,7 +19,10 @@ async function requireAdmin() {
   let memberId: string | undefined;
   try {
     const current = await members.getCurrentMember();
-    memberId = current?.member?._id;
+    // Wix member SDK versions may return the member nested or as the entity itself;
+    // the REST identity uses "id" while Wix Data SDK commonly exposes "_id".
+    const identity = (current as any)?.member ?? current;
+    memberId = identity?._id ?? identity?.id;
   } catch {
     return { ok: false as const, status: 401, message: "Please sign in first." };
   }
