@@ -86,6 +86,10 @@ export const GET: APIRoute = async () => {
 
 export const POST: APIRoute = async ({ request }) => {
   try {
+    const origin = request.headers.get("origin");
+    if (!origin || new URL(origin).origin !== new URL(request.url).origin) {
+      return json({ error: "Cross-origin requests are not allowed." }, 403);
+    }
     const access = await requireAdmin();
     if (!access.ok) return json({ error: access.message }, access.status);
     if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
