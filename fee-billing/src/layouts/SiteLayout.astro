@@ -1,43 +1,75 @@
 ---
-// The site chrome for every CMS page — THIS file (header/footer/nav) plus the @theme token
-// block in src/styles/global.css are what you brand. Keep the <slot name="seo-tags" /> in
-// <head> and the global.css import. Add one nav link per content surface you build (the
-// routes are yours — CMS ships no fixed pages). (If another vertical is also deployed, its
-// SiteLayout won; merge nav links there instead.)
 import "../styles/global.css";
-
-// A page at a fixed address (home, a list) passes no title/description: Wix adds the ones the
-// owner sets in the dashboard (guides/seo.md). A page of one item passes the item's.
-interface Props {
-  title?: string;
-  description?: string;
-}
-const { title, description } = Astro.props;
+interface Props { title?: string; description?: string; }
+const { title = "H-MAX Fee Billing System", description = "H-MAX Coaching & Consultancy fee management." } = Astro.props;
 ---
-
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    {title && <title>{title}</title>}
-    {description && <meta name="description" content={description} />}
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#102a56" />
+    <title>{title}</title>
     <slot name="seo-tags" />
   </head>
   <body>
-    <header class="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur">
-      <div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-        <a href="/" class="text-base font-bold tracking-tight text-foreground no-underline">Brand Name</a>
-        <nav class="flex items-center gap-6 text-sm">
-          <!-- one link per content surface you build, e.g. <a href="/recipes">Recipes</a> -->
-        </nav>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="/" aria-label="H-MAX Fee Billing home">
+          <span class="brand-mark">H</span>
+          <span><strong>H-MAX</strong><small>FEE BILLING</small></span>
+        </a>
+        <div class="side-label">WORKSPACE</div>
+        <a class="side-link active" href="/" aria-current="page"><span>▦</span> Overview</a>
+        <div class="side-label">MANAGEMENT</div>
+        <a class="side-link" href="/#students"><span>♙</span> Students</a>
+        <a class="side-link" href="/#billing"><span>▤</span> Monthly billing</a>
+        <a class="side-link" href="/#payments"><span>₹</span> Payments & receipts</a>
+        <a class="side-link" href="/#staff"><span>♧</span> Staff & access</a>
+        <div class="sidebar-bottom">
+          <span class="secure-dot"></span>
+          <span><strong>Private workspace</strong><small>Access-controlled data</small></span>
+        </div>
+      </aside>
+      <div class="main-column">
+        <header class="topbar">
+          <div class="mobile-brand"><span class="brand-mark">H</span><strong>H-MAX</strong></div>
+          <div class="topbar-spacer"></div>
+          <a class="top-link" href="/login">Member sign in</a>
+          <a class="profile-link" href="/account" aria-label="Account">↗</a>
+        </header>
+        <main><slot /></main>
+        <footer class="footer"><span>H-MAX Coaching & Consultancy</span><span>Jamalpur, Munger, Bihar</span></footer>
       </div>
-    </header>
-    <main class="mx-auto max-w-6xl px-6 pb-24 pt-10">
-      <slot />
-    </main>
-    <footer class="border-t border-border px-6 py-10 text-center text-sm text-muted-foreground">
-      © Brand Name
-    </footer>
+    </div>
   </body>
 </html>
+<style>
+  :global(*) { box-sizing: border-box; }
+  :global(body) { margin: 0; min-width: 320px; background: #f5f7fb; color: #17243a; font-family: Arial, Helvetica, sans-serif; }
+  .app-shell { min-height: 100vh; display: flex; }
+  .sidebar { width: 244px; flex: 0 0 244px; background: #102a56; color: #dce7fa; min-height: 100vh; padding: 26px 16px 18px; display: flex; flex-direction: column; }
+  .brand { display:flex; align-items:center; gap:12px; color:white; text-decoration:none; padding:0 8px 34px; }
+  .brand-mark { width:38px; height:38px; border-radius:11px; display:grid; place-items:center; background:#f5b942; color:#102a56; font-size:22px; font-weight:800; }
+  .brand strong { display:block; letter-spacing:1.4px; font-size:15px; }
+  .brand small { display:block; margin-top:3px; color:#aebfdb; font-size:9px; letter-spacing:2px; }
+  .side-label { color:#8298bc; font-size:9px; letter-spacing:1.5px; font-weight:700; padding:15px 12px 8px; }
+  .side-link { display:flex; align-items:center; gap:12px; padding:11px 12px; margin:2px 0; border-radius:8px; color:#c9d6eb; text-decoration:none; font-size:13px; }
+  .side-link span { width:18px; text-align:center; font-size:16px; }
+  .side-link.active { color:#fff; background:#244879; font-weight:700; }
+  .sidebar-bottom { display:flex; align-items:center; gap:10px; margin-top:auto; padding:14px 10px; border-top:1px solid #2a4369; font-size:11px; }
+  .secure-dot { width:8px; height:8px; background:#48c78e; border-radius:50%; }
+  .sidebar-bottom strong,.sidebar-bottom small { display:block; }
+  .sidebar-bottom small { color:#aebfdb; margin-top:3px; }
+  .main-column { min-width:0; flex:1; display:flex; flex-direction:column; }
+  .topbar { height:68px; padding:0 34px; display:flex; align-items:center; gap:16px; background:white; border-bottom:1px solid #e7ebf2; }
+  .topbar-spacer { flex:1; }
+  .top-link { color:#375274; text-decoration:none; font-size:12px; font-weight:700; }
+  .profile-link { display:grid; place-items:center; width:32px; height:32px; border:1px solid #e2e8f0; border-radius:50%; color:#244879; text-decoration:none; }
+  .mobile-brand { display:none; align-items:center; gap:8px; color:#102a56; }
+  .mobile-brand .brand-mark { width:30px; height:30px; font-size:17px; }
+  .main-column main { flex:1; width:100%; }
+  .footer { padding:18px 34px; border-top:1px solid #e7ebf2; display:flex; justify-content:space-between; gap:12px; color:#7b8799; font-size:10px; background:#fff; }
+  @media(max-width:760px) { .sidebar { display:none; } .topbar { height:58px; padding:0 18px; } .mobile-brand { display:flex; } .footer { padding:16px 18px; flex-wrap:wrap; } }
+</style>

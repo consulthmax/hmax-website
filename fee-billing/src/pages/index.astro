@@ -1,8 +1,84 @@
 ---
-import Hero from '../components/Hero.astro';
-import Layout from '../layouts/Layout.astro';
+import SiteLayout from "../layouts/SiteLayout.astro";
 ---
+<SiteLayout title="Overview | H-MAX Fee Billing System">
+  <div class="page">
+    <section class="welcome">
+      <div>
+        <p class="eyebrow">H-MAX COACHING & CONSULTANCY · JAMALPUR</p>
+        <h1>Fee management<br /><span>made clear.</span></h1>
+        <p class="intro">Student records, monthly billing, payments and receipts — managed in one secure workspace.</p>
+      </div>
+      <div class="welcome-chip"><span class="pulse"></span><span><strong>System foundation</strong><small>Live data connection in progress</small></span></div>
+    </section>
 
-<Layout>
-	<Hero />
-</Layout>
+    <section class="section-head">
+      <div><p class="eyebrow">OVERVIEW</p><h2>Billing snapshot</h2></div>
+      <span class="period">INR · Asia/Kolkata</span>
+    </section>
+    <section class="metrics" aria-label="Billing metrics">
+      <article class="metric"><div class="metric-top"><span>Registered students</span><b>♙</b></div><strong class="placeholder">—</strong><small>Awaiting secure student data</small></article>
+      <article class="metric"><div class="metric-top"><span>Fees billed</span><b>▤</b></div><strong class="placeholder">—</strong><small>Monthly billing not yet activated</small></article>
+      <article class="metric"><div class="metric-top"><span>Payments received</span><b>₹</b></div><strong class="placeholder">—</strong><small>Payment records not yet connected</small></article>
+      <article class="metric"><div class="metric-top"><span>Outstanding dues</span><b>⌁</b></div><strong class="placeholder">—</strong><small>Calculated from the fee ledger</small></article>
+    </section>
+
+    <section class="lower-grid">
+      <article class="panel" id="billing">
+        <div class="panel-head"><div><p class="eyebrow">BILLING POLICY</p><h2>Monthly fee settings</h2></div><span class="tag">Configured</span></div>
+        <div class="fee-row"><div><small>Default monthly fee</small><strong>₹700 <em>/ student</em></strong></div><div class="fee-date"><small>Effective from</small><strong>01 Apr 2027</strong></div></div>
+        <p class="panel-note">Individual student fee overrides are supported in the billing plan. Existing historical dues will remain preserved.</p>
+      </article>
+      <article class="panel" id="students">
+        <div class="panel-head"><div><p class="eyebrow">NEXT DEVELOPMENT</p><h2>Core modules</h2></div></div>
+        <ul class="module-list">
+          <li><span class="module-icon">01</span><span><strong>Student register</strong><small>Single master student record</small></span><span class="module-state">Pending</span></li>
+          <li><span class="module-icon">02</span><span><strong>Monthly fee ledger</strong><small>Recurring charges and balances</small></span><span class="module-state">Pending</span></li>
+          <li id="payments"><span class="module-icon">03</span><span><strong>Payments & receipts</strong><small>Partial and full payment entries</small></span><span class="module-state">Pending</span></li>
+          <li id="staff"><span class="module-icon">04</span><span><strong>Staff permissions</strong><small>Role-based access and audit trail</small></span><span class="module-state">Pending</span></li>
+        </ul>
+      </article>
+    </section>
+    <div class="notice"><strong>Data protection:</strong> No sample student or payment records are shown. The dashboard will display real figures only after secure server-side access and role verification are implemented.</div>
+  </div>
+</SiteLayout>
+<style>
+  .page { max-width:1280px; margin:0 auto; padding:34px; }
+  .welcome { display:flex; justify-content:space-between; align-items:flex-end; gap:24px; padding:28px 30px; border-radius:16px; color:#fff; background:linear-gradient(115deg,#102a56,#244879); }
+  .eyebrow { margin:0 0 9px; color:#8396b1; font-size:9px; letter-spacing:1.5px; font-weight:800; }
+  .welcome .eyebrow { color:#c1d0e7; }
+  h1 { margin:0; font-size:clamp(28px,4vw,42px); line-height:1.08; letter-spacing:-1.3px; }
+  h1 span { color:#f5c45e; }
+  .intro { max-width:500px; margin:13px 0 0; color:#d6e0ef; font-size:13px; line-height:1.7; }
+  .welcome-chip { display:flex; align-items:center; gap:10px; min-width:210px; padding:12px 14px; border:1px solid #54719a; border-radius:10px; background:#ffffff0c; }
+  .welcome-chip strong,.welcome-chip small { display:block; }
+  .welcome-chip strong { font-size:11px; }.welcome-chip small { color:#c3d0e3; font-size:10px; margin-top:4px; }
+  .pulse { width:8px; height:8px; border-radius:50%; background:#f5c45e; box-shadow:0 0 0 4px #f5c45e22; }
+  .section-head { display:flex; justify-content:space-between; align-items:end; margin:30px 0 14px; }
+  h2 { margin:0; font-size:18px; letter-spacing:-.3px; }
+  .period { padding:7px 10px; border-radius:7px; background:#e9eef6; color:#526780; font-size:10px; font-weight:700; }
+  .metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+  .metric,.panel { background:#fff; border:1px solid #e8edf4; border-radius:12px; box-shadow:0 3px 14px #1d35570a; }
+  .metric { padding:17px; min-height:128px; }
+  .metric-top { display:flex; justify-content:space-between; align-items:center; color:#65758b; font-size:11px; }
+  .metric-top b { display:grid; place-items:center; width:28px; height:28px; border-radius:8px; background:#edf2f9; color:#244879; font-size:15px; }
+  .placeholder { display:block; margin-top:9px; color:#8a98aa; font-size:27px; font-weight:700; }
+  .metric small { color:#8b97a7; font-size:9px; }
+  .lower-grid { display:grid; grid-template-columns:1fr 1.15fr; gap:14px; margin-top:18px; }
+  .panel { padding:20px; }
+  .panel-head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:17px; }
+  .tag { padding:5px 8px; border-radius:6px; background:#e8f7ef; color:#16814d; font-size:9px; font-weight:700; }
+  .fee-row { display:flex; justify-content:space-between; gap:12px; padding:15px 0; border-top:1px solid #edf0f5; border-bottom:1px solid #edf0f5; }
+  .fee-row small,.fee-row strong { display:block; }.fee-row small { color:#8290a2; font-size:10px; margin-bottom:6px; }.fee-row strong { color:#172f56; font-size:20px; }.fee-row em { color:#8491a2; font-size:10px; font-style:normal; font-weight:400; }
+  .fee-date { text-align:right; }.fee-date strong { font-size:13px; padding-top:4px; }
+  .panel-note { color:#7b8798; font-size:10px; line-height:1.7; margin:13px 0 0; }
+  .module-list { list-style:none; margin:0; padding:0; }
+  .module-list li { display:flex; align-items:center; gap:11px; padding:10px 0; border-top:1px solid #edf0f5; }
+  .module-icon { display:grid; place-items:center; width:27px; height:27px; flex:0 0 27px; border-radius:7px; background:#edf2f9; color:#244879; font-size:9px; font-weight:800; }
+  .module-list li span:nth-child(2) { flex:1; }.module-list strong,.module-list small { display:block; }.module-list strong { font-size:11px; }.module-list small { margin-top:3px; color:#8490a0; font-size:9px; }
+  .module-state { color:#8a6a2b; background:#fbf4e4; border-radius:5px; padding:4px 6px; font-size:8px; font-weight:700; }
+  .notice { margin-top:16px; padding:12px 15px; border:1px solid #dce5f1; border-radius:9px; background:#eef3f9; color:#53667f; font-size:10px; line-height:1.6; }
+  .notice strong { color:#244879; }
+  @media(max-width:950px) { .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }.lower-grid { grid-template-columns:1fr; } }
+  @media(max-width:600px) { .page { padding:18px 14px; }.welcome { padding:22px 19px; flex-direction:column; align-items:flex-start; }.welcome-chip { min-width:0; }.section-head { margin-top:24px; }.metric { padding:13px; min-height:118px; }.fee-row { flex-direction:column; }.fee-date { text-align:left; } }
+</style>
