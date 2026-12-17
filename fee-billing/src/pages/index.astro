@@ -32,9 +32,9 @@ import SiteLayout from "../layouts/SiteLayout.astro";
       <article class="panel" id="students">
         <div class="panel-head"><div><p class="eyebrow">NEXT DEVELOPMENT</p><h2>Core modules</h2></div></div>
         <ul class="module-list">
-          <li><span class="module-icon">01</span><span><strong>Student register</strong><small>Single master student record</small></span><span class="module-state">Pending</span></li>
-          <li><span class="module-icon">02</span><span><strong>Monthly fee ledger</strong><small>Recurring charges and balances</small></span><span class="module-state">Pending</span></li>
-          <li id="payments"><span class="module-icon">03</span><span><strong>Payments & receipts</strong><small>Partial and full payment entries</small></span><span class="module-state">Pending</span></li>
+          <li><span class="module-icon">01</span><span><strong><a href="/students">Student register</a></strong><small>Single master student record</small></span><span class="module-state ready">Built</span></li>
+          <li><span class="module-icon">02</span><span><strong><a href="/billing">Monthly billing</a></strong><small>Monthly fee generation with duplicate protection</small></span><span class="module-state ready">Built</span></li>
+          <li id="payments"><span class="module-icon">03</span><span><strong><a href="/payments">Payments & receipts</a></strong><small>Partial and full payment entries</small></span><span class="module-state ready">Built</span></li>
           <li id="staff"><span class="module-icon">04</span><span><strong>Staff permissions</strong><small>Role-based access and audit trail</small></span><span class="module-state">Pending</span></li>
         </ul>
       </article>
@@ -76,7 +76,7 @@ import SiteLayout from "../layouts/SiteLayout.astro";
   .module-list li { display:flex; align-items:center; gap:11px; padding:10px 0; border-top:1px solid #edf0f5; }
   .module-icon { display:grid; place-items:center; width:27px; height:27px; flex:0 0 27px; border-radius:7px; background:#edf2f9; color:#244879; font-size:9px; font-weight:800; }
   .module-list li span:nth-child(2) { flex:1; }.module-list strong,.module-list small { display:block; }.module-list strong { font-size:11px; }.module-list small { margin-top:3px; color:#8490a0; font-size:9px; }
-  .module-state { color:#8a6a2b; background:#fbf4e4; border-radius:5px; padding:4px 6px; font-size:8px; font-weight:700; }
+  .module-list a { color:inherit; text-decoration:none; }.module-list a:hover { text-decoration:underline; }.module-state.ready { color:#24764b; background:#eaf6ef; }.module-state { color:#8a6a2b; background:#fbf4e4; border-radius:5px; padding:4px 6px; font-size:8px; font-weight:700; }
   .notice { margin-top:16px; padding:12px 15px; border:1px solid #dce5f1; border-radius:9px; background:#eef3f9; color:#53667f; font-size:10px; line-height:1.6; }
   .notice strong { color:#244879; }
   @media(max-width:950px) { .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }.lower-grid { grid-template-columns:1fr; } }
