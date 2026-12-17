@@ -34,7 +34,8 @@ export const POST:APIRoute=async({request})=>{
   const body=await request.json();const billingMonth=body?.billingMonth;
   if(!monthValid(billingMonth))return json({error:"Choose a valid billing month."},400);
   if(billingMonth<"2027-04")return json({error:"Monthly billing starts from April 2027."},400);
-  const currentIndiaMonth=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit"}).format(new Date());
+  const indiaParts=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit"}).formatToParts(new Date());
+  const currentIndiaMonth=indiaParts.find(part=>part.type==="year")!.value+"-"+indiaParts.find(part=>part.type==="month")!.value;
   if(billingMonth>currentIndiaMonth)return json({error:"Future-month billing is blocked. You can generate a bill only for the current or a past month."},400);
   const [year,month]=billingMonth.split("-").map(Number);
   const start=new Date(Date.UTC(year,month-1,1));const end=new Date(Date.UTC(year,month,0,23,59,59,999));
