@@ -28,7 +28,8 @@ const runButton=document.querySelector<HTMLButtonElement>("#run-billing")!;
 const message=document.querySelector<HTMLDivElement>("#message")!;
 const money=(n:number)=>"₹"+Number(n||0).toLocaleString("en-IN");
 function setMessage(text:string,state="info"){message.textContent=text;message.dataset.state=state;}
-const currentIndiaMonth=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit"}).format(new Date());
+const indiaParts=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit"}).formatToParts(new Date());
+const currentIndiaMonth=indiaParts.find(part=>part.type==="year")!.value+"-"+indiaParts.find(part=>part.type==="month")!.value;
 monthInput.max=currentIndiaMonth;
 if(currentIndiaMonth<"2027-04"){
  runButton.disabled=true;
