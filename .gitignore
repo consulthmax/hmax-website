@@ -1,0 +1,23 @@
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+.env
+.env.*
+!.env.example
+.wrangler/
+.DS_Store
+*.log
+
+# Local secrets and generated files
+**/.gemini/
+**/.wix/
+**/.env*
+!**/.env.example
+**/node_modules/
+**/dist/
+**/.astro/
+**/.wrangler/
+**/*.log
+**/.install-exit
+wix-project.zip
