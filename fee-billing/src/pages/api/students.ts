@@ -1,0 +1,161 @@
+import type { APIRoute } from "astro";
+import { auth } from "@wix/essentials";
+import { items } from "@wix/data";
+import { members } from "@wix/members";
+
+const STUDENTS = "HmaxStudents";
+const STAFF = "HmaxStaffRoles";
+const AUDIT = "HmaxAuditLogs";
+
+type StaffRole = { userId?: string; role?: string; isActive?: boolean };
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+  });
+
+async function requireAdmin() {
+  const current = await members.getCurrentMember();
+  const member = current?.member;
+  if (!member?._id) return { ok: false as const, status: 401, message: "Please sign in first." };
+
+  // Staff access is checked against the private role collection on every request.
+  const elevatedQuery = auth.elevate(items.query);
+  const result = await elevatedQuery(STAFF)
+    .eq("userId", member._id)
+    .eq("isActive", true)
+    .limit(1)
+    .find();
+
+  const staff = (result.items?.[0] ?? null) as StaffRole | null;
+  const role = String(staff?.role ?? "").trim().toLowerCase();
+  if (!staff || !["owner", "admin"].includes(role)) {
+    return { ok: false as const, status: 403, message: "You do not have permission to manage students." };
+  }
+  return { ok: true as const, memberId: member._id, role };
+}
+
+function cleanText(value: unknown, max: number): string {
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+function validDate(value: unknown): Date | null {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(`${value}T00:00:00.000+05:30`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+export const GET: APIRoute = async () => {
+  try {
+    const access = await requireAdmin();
+    if (!access.ok) return json({ error: access.message }, access.status);
+
+    const elevatedQuery = auth.elevate(items.query);
+    const result = await elevatedQuery(STUDENTS)
+      .descending("_createdDate")
+      .limit(100)
+      .find();
+
+    const students = (result.items ?? []).map((item: Record<string, unknown>) => ({
+      _id: item._id,
+      studentCode: item.studentCode,
+      fullName: item.fullName,
+      className: item.className,
+      batchName: item.batchName,
+      phone: item.phone,
+      guardianPhone: item.guardianPhone,
+      monthlyFee: item.monthlyFee,
+      billingStatus: item.billingStatus,
+      accountStatus: item.accountStatus,
+      joinedOn: item.joinedOn,
+    }));
+    return json({ students, hasNext: result.hasNext?.() ?? false });
+  } catch (error) {
+    console.error("GET /api/students failed", error);
+    return json({ error: "Unable to load student records. Please try again." }, 500);
+  }
+};
+
+export const POST: APIRoute = async ({ request }) => {
+  try {
+    const access = await requireAdmin();
+    if (!access.ok) return json({ error: access.message }, access.status);
+    if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+      return json({ error: "A JSON request is required." }, 415);
+    }
+
+    const body = await request.json();
+    const studentCode = cleanText(body?.studentCode, 32).toUpperCase();
+    const fullName = cleanText(body?.fullName, 100);
+    const className = cleanText(body?.className, 40);
+    const batchName = cleanText(body?.batchName, 80);
+    const phone = cleanText(body?.phone, 20);
+    const guardianPhone = cleanText(body?.guardianPhone, 20);
+    const notes = cleanText(body?.notes, 1000);
+    const monthlyFee = Number(body?.monthlyFee);
+    const billingStartDate = validDate(body?.billingStartDate);
+    const joinedOn = validDate(body?.joinedOn) ?? new Date();
+
+    if (!studentCode || !fullName || !className) {
+      return json({ error: "Student ID, full name and class are required." }, 400);
+    }
+    if (!Number.isFinite(monthlyFee) || monthlyFee < 0 || monthlyFee > 100000) {
+      return json({ error: "Enter a valid monthly fee between ₹0 and ₹1,00,000." }, 400);
+    }
+    if (!billingStartDate) return json({ error: "Choose a valid billing start date." }, 400);
+    if (phone && !/^[+0-9() -]{7,20}$/.test(phone)) return json({ error: "Enter a valid student phone number." }, 400);
+    if (guardianPhone && !/^[+0-9() -]{7,20}$/.test(guardianPhone)) return json({ error: "Enter a valid guardian phone number." }, 400);
+
+    const elevatedQuery = auth.elevate(items.query);
+    const duplicate = await elevatedQuery(STUDENTS).eq("studentCode", studentCode).limit(1).find();
+    if (duplicate.items?.length) return json({ error: "This Student ID is already registered." }, 409);
+
+    const elevatedInsert = auth.elevate(items.insert);
+    const student = await elevatedInsert(STUDENTS, {
+      studentCode,
+      fullName,
+      className,
+      batchName,
+      phone,
+      guardianPhone,
+      monthlyFee,
+      billingStartDate,
+      billingStatus: "ACTIVE",
+      accountStatus: "ACTIVE",
+      joinedOn,
+      notes,
+    });
+
+    // Every master-record creation is paired with an immutable audit entry.
+    await elevatedInsert(AUDIT, {
+      eventCode: `STUDENT-CREATE-${student._id}`,
+      eventType: "STUDENT_CREATED",
+      recordType: "HmaxStudents",
+      recordId: student._id,
+      studentCode,
+      performedBy: access.memberId,
+      eventDate: new Date(),
+      details: JSON.stringify({ fullName, className, monthlyFee }),
+    });
+
+    return json({
+      student: {
+        _id: student._id,
+        studentCode,
+        fullName,
+        className,
+        batchName,
+        phone,
+        guardianPhone,
+        monthlyFee,
+        billingStatus: "ACTIVE",
+        accountStatus: "ACTIVE",
+        joinedOn: joinedOn.toISOString(),
+      },
+    }, 201);
+  } catch (error) {
+    console.error("POST /api/students failed", error);
+    return json({ error: "Student could not be saved. Check the records and try again." }, 500);
+  }
+};
