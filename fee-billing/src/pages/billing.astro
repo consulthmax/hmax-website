@@ -28,6 +28,14 @@ const runButton=document.querySelector<HTMLButtonElement>("#run-billing")!;
 const message=document.querySelector<HTMLDivElement>("#message")!;
 const money=(n:number)=>"₹"+Number(n||0).toLocaleString("en-IN");
 function setMessage(text:string,state="info"){message.textContent=text;message.dataset.state=state;}
+const currentIndiaMonth=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit"}).format(new Date());
+monthInput.max=currentIndiaMonth;
+if(currentIndiaMonth<"2027-04"){
+ runButton.disabled=true;
+ setMessage("Monthly billing opens on 1 April 2027. You can prepare student records now.","info");
+}else if(monthInput.value>currentIndiaMonth){
+ monthInput.value=currentIndiaMonth;
+}
 async function loadRuns(){
  try{
   const r=await fetch("/api/billing",{credentials:"same-origin",headers:{Accept:"application/json"}});
