@@ -1,0 +1,64 @@
+---
+import SiteLayout from "../layouts/SiteLayout.astro";
+---
+<SiteLayout title="Fee Ledger | H-MAX Fee Billing System" description="Student-wise fee charges, payments and outstanding balance.">
+<main class="page">
+ <header class="heading"><div><p class="eyebrow">MANAGEMENT / ACCOUNTS</p><h1>Student fee ledger</h1><p class="muted">Complete fee charges, collections and running balance for one student.</p></div><span class="private">Private financial record</span></header>
+ <section class="panel selector">
+  <label for="student">Select student</label>
+  <div class="select-row"><select id="student"><option value="">Loading student register…</option></select><button id="load" class="primary" type="button">View ledger</button></div>
+  <p id="message" class="message" role="status">Select a student to see their fee account.</p>
+ </section>
+ <section id="report" hidden>
+  <section class="student-card"><div><p class="eyebrow">STUDENT ACCOUNT</p><h2 id="student-name">—</h2><p id="student-meta" class="muted"></p></div><span id="student-status" class="status">—</span></section>
+  <section class="metrics">
+   <article><span>Total fees billed</span><strong id="billed">₹0</strong></article>
+   <article><span>Total payments</span><strong id="paid">₹0</strong></article>
+   <article><span>Outstanding balance</span><strong id="due">₹0</strong></article>
+   <article><span>Ledger entries</span><strong id="count">0</strong></article>
+  </section>
+  <section class="panel">
+   <div class="panel-head"><div><p class="eyebrow">ACCOUNT HISTORY</p><h2>Transactions</h2></div><button id="print" class="quiet" type="button">Print statement</button></div>
+   <div class="table-wrap"><table><thead><tr><th>Date</th><th>Month</th><th>Particulars</th><th>Debit</th><th>Credit</th><th>Balance</th></tr></thead><tbody id="entries"><tr><td colspan="6">No entries.</td></tr></tbody></table></div>
+   <p id="as-of" class="foot"></p>
+  </section>
+ </section>
+</main>
+</SiteLayout>
+<script>
+type Student={studentCode:string;fullName:string};
+const select=document.querySelector<HTMLSelectElement>("#student")!,message=document.querySelector<HTMLElement>("#message")!,report=document.querySelector<HTMLElement>("#report")!;
+const money=(v:number)=>"₹"+Number(v||0).toLocaleString("en-IN",{maximumFractionDigits:2});
+function say(t:string,error=false){message.textContent=t;message.dataset.state=error?"error":"ok";}
+async function loadStudents(){
+ try{const r=await fetch("/api/students",{credentials:"same-origin"}),d=await r.json();if(!r.ok)throw new Error(d.error||"Unable to load students.");select.replaceChildren(new Option("Choose a student",""));for(const s of (d.students||[]) as Student[])select.add(new Option(s.fullName+" · "+s.studentCode,s.studentCode));}
+ catch(e){select.replaceChildren(new Option("Student register unavailable",""));say(e instanceof Error?e.message:"Unable to load students.",true);}
+}
+async function loadLedger(){
+ const code=select.value;if(!code){say("Select a student first.",true);return;}
+ const button=document.querySelector<HTMLButtonElement>("#load")!;button.disabled=true;button.textContent="Loading…";report.hidden=true;say("Loading verified ledger…");
+ try{
+  const r=await fetch("/api/ledger?studentCode="+encodeURIComponent(code),{credentials:"same-origin",headers:{Accept:"application/json"}}),d=await r.json();if(!r.ok)throw new Error(d.error||"Unable to load ledger.");
+  document.querySelector("#student-name")!.textContent=d.student.fullName||"—";
+  document.querySelector("#student-meta")!.textContent=[d.student.studentCode,d.student.className,d.student.batchName].filter(Boolean).join(" · ");
+  document.querySelector("#student-status")!.textContent=d.student.accountStatus||"UNKNOWN";
+  document.querySelector("#billed")!.textContent=money(d.summary.totalBilled);
+  document.querySelector("#paid")!.textContent=money(d.summary.totalPaid);
+  document.querySelector("#due")!.textContent=money(d.summary.outstanding);
+  document.querySelector("#count")!.textContent=String(d.summary.entryCount);
+  const body=document.querySelector<HTMLTableSectionElement>("#entries")!;body.replaceChildren();
+  if(!d.entries.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=6;td.textContent="No fee or payment entries for this student yet.";tr.append(td);body.append(tr);}
+  for(const e of d.entries){const tr=document.createElement("tr");const date=e.entryDate?new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeZone:"Asia/Kolkata"}).format(new Date(e.entryDate)):"—";for(const v of [date,e.billingMonth||"—",e.description||e.entryType||"—",e.debit?money(e.debit):"—",e.credit?money(e.credit):"—",money(e.balanceAfter)]){const td=document.createElement("td");td.textContent=String(v);tr.append(td);}body.append(tr);}
+  document.querySelector("#as-of")!.textContent="Verified from private fee ledger · "+new Date(d.asOf).toLocaleString("en-IN");
+  report.hidden=false;say("Ledger loaded successfully.");
+ }catch(e){say(e instanceof Error?e.message:"Unable to load ledger.",true);}
+ finally{button.disabled=false;button.textContent="View ledger";}
+}
+document.querySelector("#load")!.addEventListener("click",()=>void loadLedger());
+document.querySelector("#print")!.addEventListener("click",()=>window.print());
+select.addEventListener("change",()=>{report.hidden=true;});
+void loadStudents();
+</script>
+<style>
+.page{max-width:1200px;margin:auto;padding:32px 34px;color:#17243a}.heading,.panel-head,.select-row{display:flex;align-items:center;justify-content:space-between;gap:16px}.eyebrow{margin:0 0 8px;color:#8292a8;font-size:9px;letter-spacing:1.5px;font-weight:800}h1{font-size:30px;margin:0}h2{font-size:18px;margin:0}.muted{font-size:12px;color:#748399}.private{font-size:10px;background:#eaf6ef;color:#24764b;padding:8px 10px;border-radius:7px}.panel,.student-card,.metrics article{background:#fff;border:1px solid #e7ecf3;border-radius:12px;padding:21px;margin:20px 0}.selector label{display:block;color:#52647a;font-size:11px;font-weight:700;margin-bottom:8px}.select-row select{flex:1;min-width:0;border:1px solid #dce3ed;border-radius:7px;padding:11px;background:#fff;color:#1d2d44;font-size:12px}.primary{border:0;border-radius:8px;background:#173967;color:#fff;padding:11px 17px;font-size:12px;font-weight:700;cursor:pointer}.primary:disabled{opacity:.6}.message{margin:13px 0 0;padding:11px;border-radius:7px;background:#f1f5fa;color:#526780;font-size:11px}.message[data-state=error]{background:#fff0ef;color:#a13b35}.student-card{display:flex;justify-content:space-between;align-items:center}.student-card h2{font-size:20px}.student-card .muted{margin:6px 0 0}.status{font-size:10px;font-weight:700;background:#eaf6ef;color:#24764b;padding:7px 9px;border-radius:6px}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.metrics article{margin:0;padding:16px}.metrics span,.metrics strong{display:block}.metrics span{color:#7a8799;font-size:10px}.metrics strong{margin-top:9px;color:#173967;font-size:23px}.panel{margin-top:16px}.quiet{border:1px solid #dce3ed;background:#fff;border-radius:7px;padding:8px 12px;color:#40536c;cursor:pointer}.table-wrap{overflow:auto;margin-top:16px}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}th{background:#f7f9fc;color:#718096;font-size:10px;padding:11px}td{padding:12px 11px;border-bottom:1px solid #edf0f5;font-size:11px;color:#46566c}.foot{font-size:10px;color:#8793a3;margin:12px 0 0}[hidden]{display:none!important}@media(max-width:700px){.page{padding:22px 14px}.heading{align-items:flex-start;flex-direction:column}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.select-row{align-items:stretch;flex-direction:column}.student-card{align-items:flex-start;gap:10px;flex-direction:column}.panel{padding:15px}}@media print{body{background:white!important}.page{max-width:none;padding:0}.selector,.heading .private,#print{display:none!important}.panel,.student-card,.metrics article{box-shadow:none;break-inside:avoid}}
+</style>
