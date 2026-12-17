@@ -16,14 +16,19 @@ const json = (body: unknown, status = 200) =>
   });
 
 async function requireAdmin() {
-  const current = await members.getCurrentMember();
-  const member = current?.member;
-  if (!member?._id) return { ok: false as const, status: 401, message: "Please sign in first." };
+  let memberId: string | undefined;
+  try {
+    const current = await members.getCurrentMember();
+    memberId = current?.member?._id;
+  } catch {
+    return { ok: false as const, status: 401, message: "Please sign in first." };
+  }
+  if (!memberId) return { ok: false as const, status: 401, message: "Please sign in first." };
 
   // Staff access is checked against the private role collection on every request.
   const elevatedQuery = auth.elevate(items.query);
   const result = await elevatedQuery(STAFF)
-    .eq("userId", member._id)
+    .eq("userId", memberId)
     .eq("isActive", true)
     .limit(1)
     .find();
@@ -33,7 +38,7 @@ async function requireAdmin() {
   if (!staff || !["owner", "admin"].includes(role)) {
     return { ok: false as const, status: 403, message: "You do not have permission to manage students." };
   }
-  return { ok: true as const, memberId: member._id, role };
+  return { ok: true as const, memberId, role };
 }
 
 function cleanText(value: unknown, max: number): string {
@@ -42,8 +47,10 @@ function cleanText(value: unknown, max: number): string {
 
 function validDate(value: unknown): Date | null {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  const date = new Date(`${value}T00:00:00.000+05:30`);
-  return Number.isNaN(date.getTime()) ? null : date;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return date;
 }
 
 export const GET: APIRoute = async () => {
@@ -95,7 +102,9 @@ export const POST: APIRoute = async ({ request }) => {
     const notes = cleanText(body?.notes, 1000);
     const monthlyFee = Number(body?.monthlyFee);
     const billingStartDate = validDate(body?.billingStartDate);
-    const joinedOn = validDate(body?.joinedOn) ?? new Date();
+    const joinedOnInput = cleanText(body?.joinedOn, 10);
+    const joinedOn = joinedOnInput ? validDate(joinedOnInput) : new Date();
+    if (!joinedOn) return json({ error: "Choose a valid admission date." }, 400);
 
     if (!studentCode || !fullName || !className) {
       return json({ error: "Student ID, full name and class are required." }, 400);
