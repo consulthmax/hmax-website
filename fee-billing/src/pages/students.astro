@@ -1,0 +1,188 @@
+---
+import SiteLayout from "../layouts/SiteLayout.astro";
+---
+<SiteLayout title="Student Register | H-MAX Fee Billing System" description="Secure H-MAX student master register.">
+  <div class="students-page">
+    <header class="page-heading">
+      <div><p class="eyebrow">MANAGEMENT / STUDENTS</p><h1>Student Register</h1><p class="subheading">One master record for billing, payments and fee history.</p></div>
+      <button class="primary" id="show-form" type="button">+ Add student</button>
+    </header>
+
+    <section class="summary" aria-label="Student register summary">
+      <article><span>Students loaded</span><strong id="student-count">—</strong></article>
+      <article><span>Active accounts</span><strong id="active-count">—</strong></article>
+      <article><span>Register source</span><strong class="source">Live CMS</strong></article>
+    </section>
+
+    <section class="panel" id="student-form-panel" hidden>
+      <div class="panel-heading"><div><p class="eyebrow">NEW MASTER RECORD</p><h2>Add student</h2></div><button class="quiet" id="hide-form" type="button" aria-label="Close form">✕</button></div>
+      <form id="student-form">
+        <div class="form-grid">
+          <label>Student ID <input name="studentCode" maxlength="32" required placeholder="e.g. HMX-2027-001" /></label>
+          <label>Full name <input name="fullName" maxlength="100" required placeholder="Student full name" /></label>
+          <label>Class <input name="className" maxlength="40" required placeholder="e.g. Class 8" /></label>
+          <label>Batch <input name="batchName" maxlength="80" placeholder="e.g. Evening Batch" /></label>
+          <label>Student phone <input name="phone" maxlength="20" inputmode="tel" placeholder="Optional" /></label>
+          <label>Guardian phone <input name="guardianPhone" maxlength="20" inputmode="tel" placeholder="Optional" /></label>
+          <label>Monthly fee (₹) <input name="monthlyFee" type="number" min="0" max="100000" step="1" required placeholder="Enter applicable fee" /></label>
+          <label>Billing starts from <input name="billingStartDate" type="date" required /></label>
+          <label>Admission date <input name="joinedOn" type="date" /></label>
+          <label class="wide">Notes <textarea name="notes" maxlength="1000" rows="2" placeholder="Optional notes"></textarea></label>
+        </div>
+        <p class="form-hint">The default ₹700 monthly fee applies from 1 April 2027. Enter the student's applicable fee for the billing period.</p>
+        <div class="form-actions"><button class="quiet" id="cancel-form" type="button">Cancel</button><button class="primary" id="save-student" type="submit">Save student</button></div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="list-heading"><div><p class="eyebrow">MASTER DATA</p><h2>Registered students</h2></div><input id="student-search" class="search" type="search" placeholder="Search name, ID, class or phone…" aria-label="Search students" /></div>
+      <div id="feedback" class="feedback" role="status">Loading secure student records…</div>
+      <div class="table-wrap"><table><thead><tr><th>Student</th><th>Class / Batch</th><th>Contact</th><th>Monthly fee</th><th>Account</th></tr></thead><tbody id="student-rows"></tbody></table></div>
+      <p class="table-foot" id="table-foot">Only the first 100 records are shown.</p>
+    </section>
+  </div>
+</SiteLayout>
+
+<script>
+  type Student = {
+    _id: string; studentCode?: string; fullName?: string; className?: string;
+    batchName?: string; phone?: string; guardianPhone?: string; monthlyFee?: number;
+    billingStatus?: string; accountStatus?: string; joinedOn?: string;
+  };
+
+  const rows = document.querySelector<HTMLTableSectionElement>("#student-rows")!;
+  const feedback = document.querySelector<HTMLDivElement>("#feedback")!;
+  const search = document.querySelector<HTMLInputElement>("#student-search")!;
+  const formPanel = document.querySelector<HTMLElement>("#student-form-panel")!;
+  const form = document.querySelector<HTMLFormElement>("#student-form")!;
+  const saveButton = document.querySelector<HTMLButtonElement>("#save-student")!;
+  let students: Student[] = [];
+
+  function cell(value: unknown): HTMLTableCellElement {
+    const td = document.createElement("td");
+    td.textContent = value === null || value === undefined || value === "" ? "—" : String(value);
+    return td;
+  }
+
+  function render() {
+    const term = search.value.trim().toLowerCase();
+    const visible = students.filter((s) =>
+      [s.studentCode, s.fullName, s.className, s.batchName, s.phone, s.guardianPhone]
+        .some((v) => String(v ?? "").toLowerCase().includes(term))
+    );
+    rows.replaceChildren();
+    for (const s of visible) {
+      const tr = document.createElement("tr");
+      const student = cell("");
+      const name = document.createElement("strong");
+      name.textContent = s.fullName || "Unnamed student";
+      const code = document.createElement("small");
+      code.textContent = s.studentCode || "No ID";
+      student.append(name, code);
+      tr.append(student);
+      tr.append(cell([s.className, s.batchName].filter(Boolean).join(" · ")));
+      tr.append(cell([s.phone, s.guardianPhone ? "Guardian: " + s.guardianPhone : ""].filter(Boolean).join(" / ")));
+      tr.append(cell(typeof s.monthlyFee === "number" ? "₹" + s.monthlyFee.toLocaleString("en-IN") : "—"));
+      const status = cell("");
+      const badge = document.createElement("span");
+      badge.className = "status " + (s.accountStatus === "ACTIVE" ? "active" : "inactive");
+      badge.textContent = s.accountStatus || "UNKNOWN";
+      status.append(badge);
+      tr.append(status);
+      rows.append(tr);
+    }
+    document.querySelector("#student-count")!.textContent = String(students.length);
+    document.querySelector("#active-count")!.textContent = String(students.filter((s) => s.accountStatus === "ACTIVE").length);
+    feedback.textContent = students.length ? (visible.length + " student record(s) shown.") : "No student records found. Add the first student to begin the register.";
+    feedback.dataset.state = students.length ? "ok" : "empty";
+  }
+
+  async function loadStudents() {
+    feedback.textContent = "Loading secure student records…";
+    try {
+      const response = await fetch("/api/students", { credentials: "same-origin", headers: { Accept: "application/json" } });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not load student records.");
+      students = Array.isArray(data.students) ? data.students : [];
+      render();
+    } catch (error) {
+      feedback.textContent = error instanceof Error ? error.message : "Could not load student records.";
+      feedback.dataset.state = "error";
+      rows.replaceChildren();
+    }
+  }
+
+  function openForm(open: boolean) {
+    formPanel.hidden = !open;
+    if (open) formPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  document.querySelector("#show-form")?.addEventListener("click", () => openForm(true));
+  document.querySelector("#hide-form")?.addEventListener("click", () => openForm(false));
+  document.querySelector("#cancel-form")?.addEventListener("click", () => openForm(false));
+  search.addEventListener("input", render);
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    saveButton.disabled = true;
+    saveButton.textContent = "Saving…";
+    feedback.textContent = "Saving student record…";
+    try {
+      const payload = Object.fromEntries(new FormData(form).entries());
+      const response = await fetch("/api/students", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Student could not be saved.");
+      form.reset();
+      openForm(false);
+      await loadStudents();
+      feedback.textContent = "Student " + (data.student?.studentCode || "") + " saved successfully.";
+      feedback.dataset.state = "ok";
+    } catch (error) {
+      feedback.textContent = error instanceof Error ? error.message : "Student could not be saved.";
+      feedback.dataset.state = "error";
+    } finally {
+      saveButton.disabled = false;
+      saveButton.textContent = "Save student";
+    }
+  });
+
+  void loadStudents();
+</script>
+
+<style>
+  .students-page{max-width:1280px;margin:0 auto;padding:32px 34px 44px;color:#17243a}
+  .page-heading,.list-heading,.panel-heading{display:flex;align-items:center;justify-content:space-between;gap:18px}
+  h1{margin:0;font-size:30px;letter-spacing:-.8px}h2{margin:0;font-size:18px}
+  .eyebrow{margin:0 0 8px;color:#8292a8;font-size:9px;letter-spacing:1.5px;font-weight:800}
+  .subheading{margin:8px 0 0;color:#718096;font-size:13px}
+  .primary{border:0;border-radius:8px;background:#173967;color:#fff;padding:11px 16px;font-size:12px;font-weight:700;cursor:pointer}
+  .primary:disabled{opacity:.6;cursor:wait}.quiet{border:1px solid #dce3ed;border-radius:8px;background:#fff;color:#40536c;padding:9px 13px;font-size:12px;cursor:pointer}
+  .summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:24px 0}
+  .summary article,.panel{background:#fff;border:1px solid #e7ecf3;border-radius:12px;box-shadow:0 3px 14px #1d355708}
+  .summary article{padding:16px 18px}.summary span,.summary strong{display:block}.summary span{font-size:11px;color:#78879b}.summary strong{margin-top:7px;font-size:23px;color:#18365f}.summary .source{font-size:15px;color:#25845c}
+  .panel{padding:22px;margin-bottom:16px}.panel-heading{margin-bottom:20px}
+  .form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+  label{display:flex;flex-direction:column;gap:7px;color:#52647a;font-size:11px;font-weight:700}
+  input,textarea{width:100%;border:1px solid #dce3ed;border-radius:7px;padding:10px 11px;background:#fff;color:#1d2d44;font:12px Arial,sans-serif;outline:none}
+  input:focus,textarea:focus{border-color:#5478a8;box-shadow:0 0 0 3px #5478a81a}
+  .wide{grid-column:1/-1}.form-hint,.table-foot{font-size:10px;color:#8491a2;line-height:1.6}.form-hint{margin:14px 0}
+  .form-actions{display:flex;justify-content:flex-end;gap:9px}
+  .list-heading{margin-bottom:17px}.search{max-width:310px}
+  .feedback{padding:12px 13px;margin-bottom:12px;border-radius:7px;background:#f1f5fa;color:#526780;font-size:11px}
+  .feedback[data-state="error"]{background:#fff0ef;color:#a13b35}.feedback[data-state="ok"]{background:#edf7f1;color:#26734c}
+  .table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}
+  th{padding:11px 12px;background:#f7f9fc;color:#718096;font-size:10px;font-weight:700}
+  td{padding:13px 12px;border-bottom:1px solid #edf0f5;color:#46566c;font-size:11px}
+  td strong,td small{display:block}td strong{color:#1d3557;font-size:12px}td small{margin-top:4px;color:#8a97a8;font-size:9px}
+  .status{display:inline-block;padding:5px 8px;border-radius:5px;font-size:9px;font-weight:800}
+  .status.active{background:#eaf6ef;color:#24764b}.status.inactive{background:#f3f0e9;color:#8b6b31}
+  .table-foot{margin:12px 0 0}
+  [hidden]{display:none!important}
+  @media(max-width:850px){.students-page{padding:24px 18px}.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:560px){.students-page{padding:20px 13px}.page-heading,.list-heading{align-items:flex-start;flex-direction:column}.summary{gap:8px}.summary article{padding:12px}.summary span{font-size:9px}.summary strong{font-size:19px}.form-grid{grid-template-columns:1fr}.wide{grid-column:auto}.search{max-width:none}.panel{padding:16px}}
+</style>
