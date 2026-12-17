@@ -16,12 +16,13 @@ import SiteLayout from "../layouts/SiteLayout.astro";
       <div><p class="eyebrow">OVERVIEW</p><h2>Billing snapshot</h2></div>
       <span class="period">INR · Asia/Kolkata</span>
     </section>
-    <section class="metrics" aria-label="Billing metrics">
-      <article class="metric"><div class="metric-top"><span>Registered students</span><b>♙</b></div><strong class="placeholder">—</strong><small>Awaiting secure student data</small></article>
-      <article class="metric"><div class="metric-top"><span>Fees billed</span><b>▤</b></div><strong class="placeholder">—</strong><small>Monthly billing not yet activated</small></article>
-      <article class="metric"><div class="metric-top"><span>Payments received</span><b>₹</b></div><strong class="placeholder">—</strong><small>Payment records not yet connected</small></article>
-      <article class="metric"><div class="metric-top"><span>Outstanding dues</span><b>⌁</b></div><strong class="placeholder">—</strong><small>Calculated from the fee ledger</small></article>
+    <section class="metrics" aria-label="Live billing metrics" id="dashboard-metrics">
+      <article class="metric"><div class="metric-top"><span>Registered students</span><b>♙</b></div><strong id="registered-students" class="placeholder">—</strong><small id="active-students">Active: —</small></article>
+      <article class="metric"><div class="metric-top"><span>Fees billed</span><b>▤</b></div><strong id="fees-billed" class="placeholder">—</strong><small>From fee ledger charges</small></article>
+      <article class="metric"><div class="metric-top"><span>Payments received</span><b>₹</b></div><strong id="payments-received" class="placeholder">—</strong><small>Recorded collections</small></article>
+      <article class="metric"><div class="metric-top"><span>Outstanding dues</span><b>⌁</b></div><strong id="outstanding-dues" class="placeholder">—</strong><small>Ledger debits less credits</small></article>
     </section>
+    <p id="dashboard-status" class="dashboard-status" role="status">Loading secure dashboard totals…</p>
 
     <section class="lower-grid">
       <article class="panel" id="billing">
@@ -39,9 +40,31 @@ import SiteLayout from "../layouts/SiteLayout.astro";
         </ul>
       </article>
     </section>
-    <div class="notice"><strong>Data protection:</strong> No sample student or payment records are shown. The dashboard will display real figures only after secure server-side access and role verification are implemented.</div>
+    <div class="notice"><strong>Data protection:</strong> Dashboard totals are loaded from private Wix CMS collections through a role-checked server endpoint. No sample student or payment records are used.</div>
   </div>
 </SiteLayout>
+<script>
+const money=(value:number)=>"₹"+Number(value||0).toLocaleString("en-IN",{maximumFractionDigits:2});
+async function loadDashboard(){
+ const status=document.querySelector<HTMLElement>("#dashboard-status")!;
+ try{
+  const response=await fetch("/api/dashboard",{credentials:"same-origin",headers:{Accept:"application/json"}});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"Dashboard totals are not available.");
+  document.querySelector("#registered-students")!.textContent=String(data.registeredStudents);
+  document.querySelector("#active-students")!.textContent="Active: "+String(data.activeStudents);
+  document.querySelector("#fees-billed")!.textContent=money(data.feesBilled);
+  document.querySelector("#payments-received")!.textContent=money(data.paymentsReceived);
+  document.querySelector("#outstanding-dues")!.textContent=money(data.outstandingDues);
+  status.textContent="Live figures · Updated "+new Date(data.asOf).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"});
+  status.dataset.state="ok";
+ }catch(error){
+  status.textContent=error instanceof Error?error.message:"Could not load dashboard totals.";
+  status.dataset.state="error";
+ }
+}
+void loadDashboard();
+</script>
 <style>
   .page { max-width:1280px; margin:0 auto; padding:34px; }
   .welcome { display:flex; justify-content:space-between; align-items:flex-end; gap:24px; padding:28px 30px; border-radius:16px; color:#fff; background:linear-gradient(115deg,#102a56,#244879); }
@@ -57,6 +80,9 @@ import SiteLayout from "../layouts/SiteLayout.astro";
   .section-head { display:flex; justify-content:space-between; align-items:end; margin:30px 0 14px; }
   h2 { margin:0; font-size:18px; letter-spacing:-.3px; }
   .period { padding:7px 10px; border-radius:7px; background:#e9eef6; color:#526780; font-size:10px; font-weight:700; }
+  .dashboard-status { margin:10px 2px 0; color:#718096; font-size:10px; min-height:14px; }
+  .dashboard-status[data-state="error"] { color:#a13b35; }
+  .dashboard-status[data-state="ok"] { color:#24764b; }
   .metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
   .metric,.panel { background:#fff; border:1px solid #e8edf4; border-radius:12px; box-shadow:0 3px 14px #1d35570a; }
   .metric { padding:17px; min-height:128px; }
