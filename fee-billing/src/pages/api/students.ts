@@ -15,7 +15,7 @@ const json = (body: unknown, status = 200) =>
     headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
   });
 
-async function requireAdmin() {
+async function requireAdmin(allowedRoles: string[] = ["owner", "admin"]) {
   let memberId: string | undefined;
   try {
     const current = await members.getCurrentMember();
@@ -38,7 +38,7 @@ async function requireAdmin() {
 
   const staff = (result.items?.[0] ?? null) as StaffRole | null;
   const role = String(staff?.role ?? "").trim().toLowerCase();
-  if (!staff || !["owner", "admin"].includes(role)) {
+  if (!staff || !allowedRoles.includes(role)) {
     return { ok: false as const, status: 403, message: "You do not have permission to manage students." };
   }
   return { ok: true as const, memberId, role };
@@ -58,7 +58,7 @@ function validDate(value: unknown): Date | null {
 
 export const GET: APIRoute = async () => {
   try {
-    const access = await requireAdmin();
+    const access = await requireAdmin(["owner", "admin", "accountant"]);
     if (!access.ok) return json({ error: access.message }, access.status);
 
     const elevatedQuery = auth.elevate(items.query);
