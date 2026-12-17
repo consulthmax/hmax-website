@@ -24,8 +24,8 @@ import SiteLayout from "../layouts/SiteLayout.astro";
           <label>Batch <input name="batchName" maxlength="80" placeholder="e.g. Evening Batch" /></label>
           <label>Student phone <input name="phone" maxlength="20" inputmode="tel" placeholder="Optional" /></label>
           <label>Guardian phone <input name="guardianPhone" maxlength="20" inputmode="tel" placeholder="Optional" /></label>
-          <label>Monthly fee (₹) <input name="monthlyFee" type="number" min="0" max="100000" step="1" required placeholder="Enter applicable fee" /></label>
-          <label>Billing starts from <input name="billingStartDate" type="date" required /></label>
+          <label>Monthly fee (₹) <input name="monthlyFee" type="number" min="0" max="100000" step="1" required value="700" placeholder="Enter applicable fee" /></label>
+          <label>Billing starts from <input name="billingStartDate" type="date" required value="2027-04-01" /></label>
           <label>Admission date <input name="joinedOn" type="date" /></label>
           <label class="wide">Notes <textarea name="notes" maxlength="1000" rows="2" placeholder="Optional notes"></textarea></label>
         </div>
@@ -57,6 +57,14 @@ import SiteLayout from "../layouts/SiteLayout.astro";
   const form = document.querySelector<HTMLFormElement>("#student-form")!;
   const saveButton = document.querySelector<HTMLButtonElement>("#save-student")!;
   let students: Student[] = [];
+
+  function applyFormDefaults() {
+    const today = new Date();
+    const localToday = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"), String(today.getDate()).padStart(2, "0")].join("-");
+    (form.elements.namedItem("monthlyFee") as HTMLInputElement).value = "700";
+    (form.elements.namedItem("billingStartDate") as HTMLInputElement).value = "2027-04-01";
+    (form.elements.namedItem("joinedOn") as HTMLInputElement).value = localToday;
+  }
 
   function cell(value: unknown): HTMLTableCellElement {
     const td = document.createElement("td");
@@ -138,6 +146,7 @@ import SiteLayout from "../layouts/SiteLayout.astro";
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Student could not be saved.");
       form.reset();
+      applyFormDefaults();
       openForm(false);
       await loadStudents();
       feedback.textContent = "Student " + (data.student?.studentCode || "") + " saved successfully.";
@@ -151,6 +160,7 @@ import SiteLayout from "../layouts/SiteLayout.astro";
     }
   });
 
+  applyFormDefaults();
   void loadStudents();
 </script>
 
