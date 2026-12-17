@@ -1,0 +1,45 @@
+---
+import SiteLayout from "../layouts/SiteLayout.astro";
+---
+<SiteLayout title="Fee Receipt | H-MAX Coaching & Consultancy" description="H-MAX fee payment receipt.">
+  <main class="receipt-page">
+    <div class="toolbar"><a href="/payments">← Payments & receipts</a><button id="print" type="button">Print receipt</button></div>
+    <article class="receipt">
+      <header class="brand"><div class="mark">H</div><div><p class="eyebrow">H-MAX COACHING & CONSULTANCY</p><h1>Payment receipt</h1><p>Jamalpur, Munger, Bihar</p></div></header>
+      <div class="receipt-meta"><span>Receipt No.</span><strong id="receipt-no">Loading…</strong></div>
+      <div class="rule"></div>
+      <dl>
+        <div><dt>Student name</dt><dd id="student-name">—</dd></div>
+        <div><dt>Student ID</dt><dd id="student-code">—</dd></div>
+        <div><dt>Payment date</dt><dd id="payment-date">—</dd></div>
+        <div><dt>Payment mode</dt><dd id="payment-mode">—</dd></div>
+        <div><dt>Reference / UTR</dt><dd id="reference-no">—</dd></div>
+        <div><dt>Notes</dt><dd id="notes">—</dd></div>
+      </dl>
+      <section class="amount-box"><span>Amount received</span><strong id="amount">—</strong></section>
+      <footer><p>Thank you for your payment.</p><small>This is a computer-generated receipt. Please retain it for your records.</small></footer>
+      <p class="error" id="error" role="status"></p>
+    </article>
+  </main>
+</SiteLayout>
+<script>
+const receiptNo = new URLSearchParams(window.location.search).get("no") || "";
+const error = document.querySelector<HTMLElement>("#error")!;
+const money = (value: number) => "₹" + Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function set(id: string, value: unknown) { document.querySelector<HTMLElement>("#" + id)!.textContent = value == null || value === "" ? "—" : String(value); }
+document.querySelector<HTMLButtonElement>("#print")!.addEventListener("click", () => window.print());
+async function load() {
+  try {
+    const response = await fetch("/api/receipt?receiptNo=" + encodeURIComponent(receiptNo), { credentials: "same-origin", headers: { Accept: "application/json" } });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Receipt could not be loaded.");
+    set("receipt-no", data.receiptNo); set("student-name", data.studentName); set("student-code", data.studentCode);
+    set("payment-date", data.paymentDate ? new Intl.DateTimeFormat("en-IN", { dateStyle: "long", timeZone: "Asia/Kolkata" }).format(new Date(data.paymentDate)) : "—");
+    set("payment-mode", data.paymentMode); set("reference-no", data.referenceNo); set("notes", data.notes); set("amount", money(data.amount));
+  } catch (e) { error.textContent = e instanceof Error ? e.message : "Receipt could not be loaded."; }
+}
+void load();
+</script>
+<style>
+.receipt-page{max-width:760px;margin:auto;padding:28px 20px 48px;color:#1c2b40}.toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}.toolbar a{color:#315783;text-decoration:none;font-size:12px}.toolbar button{border:0;border-radius:7px;background:#173967;color:white;padding:10px 14px;font-size:12px;font-weight:700;cursor:pointer}.receipt{background:#fff;border:1px solid #e3e8ef;border-radius:14px;padding:38px;box-shadow:0 8px 30px #1d355710}.brand{display:flex;align-items:center;gap:14px}.mark{display:grid;place-items:center;width:48px;height:48px;border-radius:12px;background:#f2bd4d;color:#173967;font-size:27px;font-weight:900}.eyebrow{margin:0 0 5px;color:#7d8ca0;font-size:9px;font-weight:800;letter-spacing:1.5px}.brand h1{margin:0;font-size:25px}.brand p:last-child{margin:5px 0 0;color:#7c899a;font-size:11px}.receipt-meta{display:flex;justify-content:space-between;gap:12px;margin-top:34px;font-size:12px}.receipt-meta span{color:#7b899b}.rule{height:1px;background:#e9edf2;margin:18px 0}dl{margin:0}dl div{display:flex;justify-content:space-between;gap:20px;padding:11px 0;border-bottom:1px solid #f0f2f5;font-size:12px}dt{color:#78879a}dd{margin:0;text-align:right;font-weight:700;overflow-wrap:anywhere}.amount-box{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-top:25px;padding:18px;border-radius:9px;background:#f2f6fb}.amount-box span{color:#60738c;font-size:12px}.amount-box strong{font-size:25px;color:#173967}footer{margin-top:38px;padding-top:18px;border-top:1px dashed #dce3ed;text-align:center}footer p{margin:0 0 7px;font-size:12px;font-weight:700}footer small{color:#8995a5;font-size:9px}.error{color:#a13b35;font-size:12px;margin-top:15px}@media(max-width:550px){.receipt-page{padding:18px 12px}.receipt{padding:23px 18px}.brand h1{font-size:21px}}@media print{body{background:white!important}.toolbar{display:none!important}.receipt-page{max-width:none;padding:0}.receipt{border:0;box-shadow:none;border-radius:0;padding:12mm}.error{display:none}@page{size:A4;margin:12mm}}
+</style>
