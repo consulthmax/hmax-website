@@ -1,0 +1,41 @@
+---
+import SiteLayout from "../layouts/SiteLayout.astro";
+---
+<SiteLayout title="Payments & Receipts | H-MAX Fee Billing System" description="Record student fee payments and issue receipt references.">
+<div class="page">
+ <header class="heading"><div><p class="eyebrow">MANAGEMENT / COLLECTIONS</p><h1>Payments & receipts</h1><p class="muted">Record full or partial fee payments against a student's running balance.</p></div><span class="currency">INR · Asia/Kolkata</span></header>
+ <section class="panel">
+  <div class="panel-head"><div><p class="eyebrow">NEW PAYMENT</p><h2>Record collection</h2></div></div>
+  <form id="payment-form">
+   <div class="grid">
+    <label>Student <select name="studentCode" id="student" required><option value="">Loading students…</option></select></label>
+    <label>Amount received (₹) <input name="amount" type="number" min="1" max="1000000" step="0.01" required placeholder="Enter amount"></label>
+    <label>Payment date <input name="paymentDate" type="date" required></label>
+    <label>Payment mode <select name="paymentMode" required><option value="">Select mode</option><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Other</option></select></label>
+    <label>Reference / UTR number <input name="referenceNo" maxlength="80" placeholder="Optional"></label>
+    <label class="wide">Notes <textarea name="notes" rows="2" maxlength="500" placeholder="Optional payment note"></textarea></label>
+   </div>
+   <div class="actions"><button class="primary" id="save" type="submit">Save payment & create receipt</button></div>
+  </form>
+  <div id="message" class="message" role="status">Payments are recorded in the fee ledger and payment register.</div>
+ </section>
+ <section class="panel">
+  <div class="panel-head"><div><p class="eyebrow">RECENT COLLECTIONS</p><h2>Payment register</h2></div><button id="refresh" class="quiet">Refresh</button></div>
+  <div class="table-wrap"><table><thead><tr><th>Receipt no.</th><th>Date</th><th>Student</th><th>Amount</th><th>Mode</th><th>Reference</th></tr></thead><tbody id="payments"><tr><td colspan="6">Loading payment records…</td></tr></tbody></table></div>
+ </section>
+ <p class="note">A payment reduces outstanding dues; it does not erase the original fee charge. Partial payments are allowed. Coaching access is not automatically suspended for unpaid dues.</p>
+</div>
+</SiteLayout>
+<script>
+const form=document.querySelector<HTMLFormElement>("#payment-form")!,save=document.querySelector<HTMLButtonElement>("#save")!,msg=document.querySelector<HTMLDivElement>("#message")!;
+function say(t:string,err=false){msg.textContent=t;msg.dataset.state=err?"error":"success";}
+async function loadStudents(){const s=document.querySelector<HTMLSelectElement>("#student")!;try{const r=await fetch("/api/students",{credentials:"same-origin"}),d=await r.json();if(!r.ok)throw new Error(d.error||"Cannot load students");s.replaceChildren(new Option("Select student",""));for(const x of d.students||[])s.add(new Option(x.fullName+" · "+x.studentCode,x.studentCode));}catch(e){s.replaceChildren(new Option("Sign in with an authorized account",""));say(e instanceof Error?e.message:"Could not load students",true);}}
+async function loadPayments(){const body=document.querySelector<HTMLTableSectionElement>("#payments")!;try{const r=await fetch("/api/payments",{credentials:"same-origin"}),d=await r.json();if(!r.ok)throw new Error(d.error||"Cannot load payments");body.replaceChildren();if(!(d.payments||[]).length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=6;td.textContent="No payment records yet.";tr.append(td);body.append(tr);return;}for(const p of d.payments){const tr=document.createElement("tr");for(const v of [p.receiptNo,p.paymentDate?new Date(p.paymentDate).toLocaleDateString("en-IN"):"—",p.studentName+" · "+p.studentCode,"₹"+Number(p.amount||0).toLocaleString("en-IN"),p.paymentMode,p.referenceNo||"—"]){const td=document.createElement("td");td.textContent=String(v??"—");tr.append(td);}body.append(tr);}}catch(e){body.replaceChildren();const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=6;td.textContent=e instanceof Error?e.message:"Could not load payments";tr.append(td);body.append(tr);}}
+form.addEventListener("submit",async ev=>{ev.preventDefault();save.disabled=true;save.textContent="Saving…";try{const payload=Object.fromEntries(new FormData(form).entries());const r=await fetch("/api/payments",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(payload)}),d=await r.json();if(!r.ok)throw new Error(d.error||"Payment could not be saved");say("Payment recorded. Receipt number: "+d.receiptNo+" · Amount: ₹"+Number(d.amount).toLocaleString("en-IN"));form.reset();document.querySelector<HTMLInputElement>('[name="paymentDate"]')!.value=new Date().toISOString().slice(0,10);await loadPayments();}catch(e){say(e instanceof Error?e.message:"Payment could not be saved",true);}finally{save.disabled=false;save.textContent="Save payment & create receipt";}});
+document.querySelector("#refresh")?.addEventListener("click",()=>void loadPayments());
+document.querySelector<HTMLInputElement>('[name="paymentDate"]')!.value=new Date().toISOString().slice(0,10);
+void loadStudents();void loadPayments();
+</script>
+<style>
+.page{max-width:1200px;margin:auto;padding:32px 34px;color:#17243a}.heading,.panel-head{display:flex;align-items:center;justify-content:space-between;gap:16px}.eyebrow{margin:0 0 8px;color:#8292a8;font-size:9px;letter-spacing:1.5px;font-weight:800}h1{font-size:30px;margin:0}h2{font-size:18px;margin:0}.muted{font-size:13px;color:#748399}.currency{font-size:10px;background:#e9eef6;color:#526780;padding:8px 10px;border-radius:7px}.panel{background:#fff;border:1px solid #e7ecf3;border-radius:12px;padding:22px;margin:22px 0;box-shadow:0 3px 14px #1d355708}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-top:18px}label{display:flex;flex-direction:column;gap:7px;color:#52647a;font-size:11px;font-weight:700}input,select,textarea{width:100%;border:1px solid #dce3ed;border-radius:7px;padding:10px 11px;background:#fff;color:#1d2d44;font:12px Arial}.wide{grid-column:1/-1}.actions{display:flex;justify-content:flex-end;margin-top:15px}.primary{border:0;border-radius:8px;background:#173967;color:white;padding:11px 16px;font-weight:700;cursor:pointer}.primary:disabled{opacity:.6}.quiet{border:1px solid #dce3ed;background:#fff;border-radius:7px;padding:8px 12px;color:#40536c;cursor:pointer}.message{padding:12px;border-radius:7px;background:#edf7f1;color:#26734c;font-size:11px;margin-top:16px}.message[data-state=error]{background:#fff0ef;color:#a13b35}.table-wrap{overflow:auto;margin-top:17px}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}th{background:#f7f9fc;color:#718096;font-size:10px;padding:11px}td{padding:13px 11px;border-bottom:1px solid #edf0f5;font-size:11px;color:#46566c}.note{font-size:10px;line-height:1.7;color:#78879b}@media(max-width:650px){.page{padding:22px 14px}.heading{align-items:flex-start;flex-direction:column}.panel{padding:15px}.grid{grid-template-columns:1fr}.wide{grid-column:auto}}
+</style>
