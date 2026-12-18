@@ -44,18 +44,29 @@ export const POST:APIRoute=async({request})=>{
   if(existingRun.items?.length)return json({error:"A billing run record already exists for "+billingMonth+". Review the run history before retrying; duplicate runs are blocked."},409);
 
   const studentResult=await query(STUDENTS).eq("accountStatus","ACTIVE").eq("billingStatus","ACTIVE").le("billingStartDate",end).limit(1000).find();
-  const students=studentResult.items??[];
+  // Refuse to bill a partial cohort: the first 1,000 records are not necessarily the full register.
+  if(studentResult.hasNext?.())return json({error:"More than 1,000 eligible students were found. Billing is stopped safely until full pagination is enabled."},503);
+  const students=(studentResult.items??[]) as any[];
+  // Validate the complete cohort before writing the first ledger entry.
+  const prepared=students.map(student=>{
+   const studentCode=String(student.studentCode??"").trim();
+   const fee=num(student.monthlyFee);
+   if(!studentCode)throw new Error("An eligible student is missing a Student ID. No bills were created.");
+   if(fee<0||fee>100000)throw new Error("Invalid monthly fee found for student "+studentCode+". No bills were created.");
+   return {student,studentCode,fee,transactionCode:"FEE-"+studentCode+"-"+billingMonth};
+  });
   const insert=auth.elevate(items.insert);
   let newBillsCreated=0,totalBilled=0;
-  for(const student of students as any[]){
-   const studentCode=String(student.studentCode??"").trim();
-   if(!studentCode)continue;
-   const transactionCode="FEE-"+studentCode+"-"+billingMonth;
+  for(const item of prepared){
+   const {student,studentCode,fee,transactionCode}=item;
    const already=await query(LEDGER).eq("transactionCode",transactionCode).limit(1).find();
-   if(already.items?.length)continue;
-   const fee=num(student.monthlyFee);
-   if(fee<0||fee>100000)throw new Error("Invalid monthly fee found for student "+studentCode+". No further records were processed.");
+   if(already.items?.length){
+    // Recovery after a prior interrupted run: count the existing charge, never create it again.
+    totalBilled+=num((already.items[0] as any).debit);
+    continue;
+   }
    const history=await query(LEDGER).eq("studentCode",studentCode).limit(1000).find();
+   if(history.hasNext?.())throw new Error("Student "+studentCode+" has more than 1,000 ledger entries. Billing stopped; review this account before retrying.");
    const balance=(history.items??[]).reduce((sum:any,row:any)=>sum+num(row.debit)-num(row.credit),0)+fee;
    await insert(LEDGER,{
     transactionCode,studentCode,studentName:String(student.fullName??""),billingMonth,
