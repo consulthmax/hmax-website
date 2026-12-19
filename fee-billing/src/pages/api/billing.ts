@@ -3,6 +3,7 @@ import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { members } from "@wix/members";
 import { mutationRequestError } from "../../server/request-guards.mjs";
+import { hasAnyStaffRole, normalizeStaffRole } from "../../server/roles.mjs";
 
 const STUDENTS="HmaxStudents", LEDGER="HmaxFeeLedger", RUNS="HmaxBillingRuns", STAFF="HmaxStaffRoles", AUDIT="HmaxAuditLogs";
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
@@ -12,8 +13,8 @@ async function requireAdmin(){
  if(!memberId)return{ok:false as const,status:401,message:"Please sign in first."};
  const query=auth.elevate(items.query);
  const found=await query(STAFF).eq("userId",memberId).eq("isActive",true).limit(1).find();
- const role=String(found.items?.[0]?.role??"").trim().toLowerCase();
- if(!["owner","admin"].includes(role))return{ok:false as const,status:403,message:"You do not have permission to run monthly billing."};
+ const role=normalizeStaffRole(found.items?.[0]?.role);
+ if(!hasAnyStaffRole(role,["owner","admin"]))return{ok:false as const,status:403,message:"You do not have permission to run monthly billing."};
  return{ok:true as const,memberId};
 }
 const monthValid=(s:unknown):s is string=>typeof s==="string"&&/^20\d{2}-(0[1-9]|1[0-2])$/.test(s);

@@ -3,6 +3,7 @@ import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { members } from "@wix/members";
 import { mutationRequestError } from "../../server/request-guards.mjs";
+import { hasAnyStaffRole, normalizeStaffRole } from "../../server/roles.mjs";
 
 const STUDENTS = "HmaxStudents";
 const STAFF = "HmaxStaffRoles";
@@ -38,8 +39,8 @@ async function requireAdmin(allowedRoles: string[] = ["owner", "admin"]) {
     .find();
 
   const staff = (result.items?.[0] ?? null) as StaffRole | null;
-  const role = String(staff?.role ?? "").trim().toLowerCase();
-  if (!staff || !allowedRoles.includes(role)) {
+  const role = normalizeStaffRole(staff?.role);
+  if (!staff || !hasAnyStaffRole(role, allowedRoles)) {
     return { ok: false as const, status: 403, message: "You do not have permission to manage students." };
   }
   return { ok: true as const, memberId, role };

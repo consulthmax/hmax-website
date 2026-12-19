@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { members } from "@wix/members";
+import { hasAnyStaffRole, normalizeStaffRole } from "../../server/roles.mjs";
 
 const STAFF = "HmaxStaffRoles";
 const AUDIT = "HmaxAuditLogs";
@@ -23,8 +24,8 @@ async function authorize() {
 
   const query = auth.elevate(items.query);
   const result = await query(STAFF).eq("userId", memberId).eq("isActive", true).limit(1).find();
-  const role = String(result.items?.[0]?.role ?? "").trim().toLowerCase();
-  if (!["owner", "admin"].includes(role)) {
+  const role = normalizeStaffRole(result.items?.[0]?.role);
+  if (!hasAnyStaffRole(role, ["owner", "admin"])) {
     return { ok: false as const, status: 403, error: "Owner or admin access is required to view the audit trail." };
   }
   return { ok: true as const };

@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { members } from "@wix/members";
+import { hasAnyStaffRole, normalizeStaffRole } from "../../server/roles.mjs";
 
 const STAFF="HmaxStaffRoles", STUDENTS="HmaxStudents", LEDGER="HmaxFeeLedger";
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","Vary":"Cookie"}});
@@ -11,8 +12,8 @@ async function authorize(){
  try{const c=await members.getCurrentMember(),m=(c as any)?.member??c;id=m?._id??m?.id;}catch{return{ok:false as const,status:401,error:"Please sign in first."};}
  if(!id)return{ok:false as const,status:401,error:"Please sign in first."};
  const q=auth.elevate(items.query),r=await q(STAFF).eq("userId",id).eq("isActive",true).limit(1).find();
- const role=String(r.items?.[0]?.role??"").trim().toLowerCase();
- if(!["owner","admin","accountant"].includes(role))return{ok:false as const,status:403,error:"You do not have permission to view fee ledgers."};
+ const role=normalizeStaffRole(r.items?.[0]?.role);
+ if(!hasAnyStaffRole(role,["owner","admin","accountant"]))return{ok:false as const,status:403,error:"You do not have permission to view fee ledgers."};
  return{ok:true as const};
 }
 export const GET:APIRoute=async({url})=>{

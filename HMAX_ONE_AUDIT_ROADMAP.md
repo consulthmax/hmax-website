@@ -50,7 +50,8 @@
 - The existing npm lockfile was converted temporarily to install dependencies with the available pnpm runtime. The repository continues to use its original `package-lock.json` as the canonical dependency lock; no second lockfile is retained.
 - A temporary npm CLI was used to run the declared `npm run build` command. Build passed with build-only placeholder Wix environment values. Real Wix IDs/secrets were not read or changed; a build against the authorized local Wix environment remains unverified.
 - Added a shared same-origin JSON request guard to student, staff, payment and billing mutation routes, plus tests for missing/invalid/cross-origin requests and content-type checks.
-- Added `npm test` and `npm run typecheck` commands and local setup instructions. The unit tests (4/4), TypeScript check and local Wix build passed.
+- Centralized staff-role normalization and allow-list checks across all protected server API routes without changing their existing role allow-lists.
+- Added `npm test` and `npm run typecheck` commands and local setup instructions. The unit tests (6/6), TypeScript check and local Wix build passed.
 - No repository source test existed before this work. No Wix item values, CMS schema, production deployment or paid service was changed. Build artifacts containing placeholders were removed after verification; ignored `node_modules` remain local.
 
 ## Development roadmap
@@ -58,7 +59,7 @@
 Priorities follow the repository instructions and known dependencies. Each slice should retain the existing marketing site and fee-billing behavior.
 
 1. **Close the repository/deployment audit.** The live Wix site and collection metadata are now inspected read-only. Confirm how the root public site relates to the Wix app and verify backup/restore options before any schema work.
-2. **Harden shared access and financial integrity.** Shared CSRF/content-type validation now covers all current mutation endpoints. Next centralize and test role/capability checks. Design payment idempotency and partial-write recovery before changing payment behavior; inspect CMS uniqueness capabilities and backup/rollback first. Preserve current waiver, rejoining and billing-settings data/workflows.
+2. **Harden shared access and financial integrity.** Shared CSRF/content-type and role allow-list checks now cover the current protected routes. Next define and enforce granular capabilities (the current `assignedPermissions` values are not yet the server enforcement model). Design payment idempotency and partial-write recovery before changing payment behavior; inspect CMS uniqueness capabilities and backup/rollback first. Preserve current waiver, rejoining and billing-settings data/workflows.
 3. **Owner dashboard and shared foundation.** Extend existing dashboard/navigation and CMS model for business separation, staff profiles, tasks/attendance, CRM, finance and audit coverage. Add fields/collections only after schema inventory, backup and rollback notes.
 4. **Coaching vertical slice.** Build on existing student, ledger, payment and receipt flows for configurable courses/batches, attendance and fee plans, then the student portal and permitted study library.
 5. **Consultancy vertical slice.** Add configurable service/course catalogue, leads, follow-ups, applications/checklists and customer ledger using the shared authorization and finance foundations.

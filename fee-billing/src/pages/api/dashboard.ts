@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { members } from "@wix/members";
+import { hasAnyStaffRole, normalizeStaffRole } from "../../server/roles.mjs";
 
 const STAFF = "HmaxStaffRoles";
 const STUDENTS = "HmaxStudents";
@@ -36,8 +37,8 @@ async function authorize() {
 
   const query = auth.elevate(items.query);
   const roleResult = await query(STAFF).eq("userId", memberId).eq("isActive", true).limit(1).find();
-  const role = String(roleResult.items?.[0]?.role ?? "").toLowerCase();
-  if (!["owner", "admin", "accountant"].includes(role)) {
+  const role = normalizeStaffRole(roleResult.items?.[0]?.role);
+  if (!hasAnyStaffRole(role, ["owner", "admin", "accountant"])) {
     return { ok: false as const, status: 403, error: "You do not have permission to view financial dashboard data." };
   }
   return { ok: true as const, memberId, role };
