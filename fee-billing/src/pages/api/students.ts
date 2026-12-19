@@ -44,6 +44,18 @@ async function requireAdmin(allowedRoles: string[] = ["owner", "admin"]) {
   return { ok: true as const, memberId, role };
 }
 
+async function generateStudentCode(): Promise<string> {
+  // Random suffix avoids sequential-ID collisions when two admissions happen concurrently.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
+    const code = `HMX-${new Date().getFullYear()}-${suffix}`;
+    const query = auth.elevate(items.query);
+    const existing = await query(STUDENTS).eq("studentCode", code).limit(1).find();
+    if (!existing.items?.length) return code;
+  }
+  throw new Error("A unique Student ID could not be generated. Please try again.");
+}
+
 function cleanText(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
@@ -100,7 +112,7 @@ export const POST: APIRoute = async ({ request }) => {
     }
 
     const body = await request.json();
-    const studentCode = cleanText(body?.studentCode, 32).toUpperCase();
+    const studentCode = await generateStudentCode();
     const fullName = cleanText(body?.fullName, 100);
     const className = cleanText(body?.className, 40);
     const batchName = cleanText(body?.batchName, 80);
@@ -113,8 +125,8 @@ export const POST: APIRoute = async ({ request }) => {
     const joinedOn = joinedOnInput ? validDate(joinedOnInput) : new Date();
     if (!joinedOn) return json({ error: "Choose a valid admission date." }, 400);
 
-    if (!studentCode || !fullName || !className) {
-      return json({ error: "Student ID, full name and class are required." }, 400);
+    if (!fullName || !className) {
+      return json({ error: "Full name and class are required." }, 400);
     }
     if (!Number.isFinite(monthlyFee) || monthlyFee < 0 || monthlyFee > 100000) {
       return json({ error: "Enter a valid monthly fee between ₹0 and ₹1,00,000." }, 400);
