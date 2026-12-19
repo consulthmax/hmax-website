@@ -39,13 +39,29 @@ const currentPath = Astro.url.pathname;
         <header class="topbar">
           <div class="mobile-brand"><span class="brand-mark">H</span><strong>H-MAX</strong></div>
           <div class="topbar-spacer"></div>
-          <a class="top-link" href="/login">Member sign in</a>
+          <a class="top-link" id="member-nav" href="/login">Member sign in</a>
           <a class="profile-link" href="/account" aria-label="Account">↗</a>
         </header>
         <main><slot /></main>
         <footer class="footer"><span>H-MAX Coaching & Consultancy</span><span>Jamalpur, Munger, Bihar</span></footer>
       </div>
     </div>
+    <script>
+      const memberNav = document.querySelector<HTMLAnchorElement>("#member-nav");
+      if (memberNav) {
+        fetch("/api/me", { credentials: "same-origin", headers: { Accept: "application/json" } })
+          .then(async (response) => {
+            if (!response.ok) return;
+            const member = await response.json();
+            if (member?.memberId) {
+              memberNav.href = "/account";
+              memberNav.textContent = "My account";
+              memberNav.setAttribute("aria-label", "Open your member account");
+            }
+          })
+          .catch(() => { /* Keep the sign-in link available if session lookup is unavailable. */ });
+      }
+    </script>
   </body>
 </html>
 <style>
