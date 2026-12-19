@@ -1,0 +1,73 @@
+# H-MAX ONE repository audit and roadmap
+
+**Audit date:** 2026-12-19  
+**Workspace:** `C:\Users\user\Documents\GitHub\hmax-website`  
+**Branch:** `codex/hmax-one-manager` (tracks `origin/codex/hmax-one-manager`)  
+**Scope:** Repository, tracked app/configuration, branch history, local checks, and a read-only Wix site/CMS schema inventory. No collection items or production settings were changed.
+
+## Audit findings
+
+### Application and runtime
+
+- The root `index.html` is the existing single-file public H-MAX coaching/consultancy website. Preserve its routes, content and behavior while expanding the platform.
+- `fee-billing/` is an Astro 7 server-rendered Wix Headless app using the Wix Astro hosting adapter, Wix Data CMS, Wix Members and React islands. Its `wix.config.json` identifies a Wix app and site. This establishes intended hosting, but does not prove the live site's current deployment or settings.
+- The two applications currently live in one repository but have separate entry points. No evidence in tracked files proves that the public site and management workspace share authentication, deployment, or data.
+
+### Existing features and reusable code
+
+- Public website: responsive coaching/consultancy marketing page in the root `index.html`.
+- Fee billing workspace: overview/dashboard, member login/account UI, student register, staff access, monthly billing, payment register, printable receipts, student ledger, and a read-only audit screen.
+- Shared code includes `SiteLayout.astro`, global styles, Wix SDK/auth seam, Wix CMS data helpers, member session helpers, and reusable money/phone utilities.
+- No consultancy CRM, internet-cafe order flow, staff attendance/payroll, learning library, student self-service records, or consolidated business reporting was found in the tracked app routes.
+
+### Data and migration approach
+
+- Business records use Wix Data CMS. The live site has 14 collections: six referenced by current routes (`HmaxStudents`, `HmaxStaffRoles`, `HmaxFeeLedger`, `HmaxBillingRuns`, `HmaxPayments`, `HmaxAuditLogs`), three existing H-MAX collections (`HmaxSystemSettings`, `HmaxWaiverRequests`, `HmaxRejoiningRequests`), and five Wix app collections (`Locations`, `Members/Badges`, `Members/FullData`, `Members/PrivateMembersData`, `Members/PublicData`). Reuse the existing billing settings, waiver and rejoining collections; do not create duplicate workflows or collections.
+- The three existing H-MAX collections are Native collections with ADMIN read/insert/update/remove permissions. Billing settings have `settingKey`, `settingValue`, `description`, `updatedAt`, `updatedBy`; waiver/rejoining collections have request number, student code/name, amounts, reason/status and decision fields. Their current app workflows need a code review before extending them.
+- The six route-backed collections are Native and also have ADMIN read/insert/update/remove permissions. The API checks active staff roles before elevated data access. Wix's `allowedDataPermissions` indicated what the connected admin may do; it does not describe visitor permissions.
+- No tracked SQL schema or migration files exist. The Wix site's regional settings are Asia/Kolkata and INR. Site context matched the configured site ID and reported it published on a Free plan; no deploy or release was run.
+- CMS schema marks student and guardian phone fields, free-form notes, payment references/notes and request reasons as `encrypted: false`. No item values were read. Encryption/retention changes need compatibility and privacy review before schema changes.
+- Existing code applies server-side elevated Wix Data access after checking the current Wix member against the staff-role collection. Financial writes span multiple collection inserts and therefore are not a database transaction.
+
+### Authentication, authorization and security
+
+- Wix Members provides sign-in/session identity. Protected server routes look up an active role in `HmaxStaffRoles`; access is generally checked per route. `HmaxStaffRoles.assignedPermissions` is written on staff creation, but the reviewed routes primarily authorize using role names, so granular permissions are not yet the enforcement model.
+- Mutating student, staff, payment and billing routes now use a shared same-origin JSON request guard before authorization and elevated writes. `astro.config.mjs` sets `security.checkOrigin: false`, so this explicit guard is the CSRF boundary for these endpoints.
+- Important integrity risk: `POST /api/payments` inserts a ledger row, payment row and audit row sequentially. A failure between writes can leave a partial payment record. There is no reconciliation workflow or idempotency key in the request. Monthly billing has deterministic transaction codes and interrupted-run recovery, but its ledger/run/audit writes are also not atomic.
+- Audit entries are created for student creation, staff access grants, payments and monthly billing; completeness and tamper resistance need review before treating the log as a full financial audit trail.
+- Sensitive student data is returned only from authorized routes in the reviewed implementation. CMS permissions are ADMIN-only. Retention, export and deletion workflows remain unverified.
+- No secrets were found in the tracked configuration reviewed; local Wix environment and production secrets were not inspected.
+
+### Branch state and delivery checks
+
+- Worktree was clean at audit start. Current branch is `codex/hmax-one-manager` at `96c8f4d`, tracking its same-named origin branch.
+- `main` is at `69a45d0`. The current branch contains the fee-billing foundation and its subsequent work, plus the manager instructions. `origin/development/fee-billing` is at `5252e3a`; current `HEAD` includes that history and is exactly one commit ahead of it (`AGENTS.md`). Do not merge the fee-billing branch blindly; inspect its already-integrated history and validate before any future merge.
+- At audit start, no `node_modules` directory or npm executable was available. Node is available (`v24.22.3`); the existing `package-lock.json` is canonical. Wix CLI rejects pnpm, so a temporary npm CLI was used for local build validation. Normal setup uses `npm ci`.
+- Wix CMS metadata was read through the connected site context; no data records were read. Backup/restore options and production deployment were not inspected.
+
+### Progress after the initial audit
+
+- The existing npm lockfile was converted temporarily to install dependencies with the available pnpm runtime. The repository continues to use its original `package-lock.json` as the canonical dependency lock; no second lockfile is retained.
+- A temporary npm CLI was used to run the declared `npm run build` command. Build passed with build-only placeholder Wix environment values. Real Wix IDs/secrets were not read or changed; a build against the authorized local Wix environment remains unverified.
+- Added a shared same-origin JSON request guard to student, staff, payment and billing mutation routes, plus tests for missing/invalid/cross-origin requests and content-type checks.
+- Added `npm test` and `npm run typecheck` commands and local setup instructions. The unit tests (4/4), TypeScript check and local Wix build passed.
+- No repository source test existed before this work. No Wix item values, CMS schema, production deployment or paid service was changed. Build artifacts containing placeholders were removed after verification; ignored `node_modules` remain local.
+
+## Development roadmap
+
+Priorities follow the repository instructions and known dependencies. Each slice should retain the existing marketing site and fee-billing behavior.
+
+1. **Close the repository/deployment audit.** The live Wix site and collection metadata are now inspected read-only. Confirm how the root public site relates to the Wix app and verify backup/restore options before any schema work.
+2. **Harden shared access and financial integrity.** Shared CSRF/content-type validation now covers all current mutation endpoints. Next centralize and test role/capability checks. Design payment idempotency and partial-write recovery before changing payment behavior; inspect CMS uniqueness capabilities and backup/rollback first. Preserve current waiver, rejoining and billing-settings data/workflows.
+3. **Owner dashboard and shared foundation.** Extend existing dashboard/navigation and CMS model for business separation, staff profiles, tasks/attendance, CRM, finance and audit coverage. Add fields/collections only after schema inventory, backup and rollback notes.
+4. **Coaching vertical slice.** Build on existing student, ledger, payment and receipt flows for configurable courses/batches, attendance and fee plans, then the student portal and permitted study library.
+5. **Consultancy vertical slice.** Add configurable service/course catalogue, leads, follow-ups, applications/checklists and customer ledger using the shared authorization and finance foundations.
+6. **Internet Cafe vertical slice.** Add service/rate catalogue, job tickets, quantity/page count, status, operator, payments/balance and daily closing; keep document handling minimal and access-controlled.
+7. **Consolidated reports and operations.** Add business-wise/consolidated reports, backup/restore procedures, retention controls, responsive/accessibility polish and operational documentation.
+
+## Safe next work and approval gates
+
+- Safe immediately: documentation, code review, local reversible UI/server changes, and non-production checks that do not alter Wix data or publish the app.
+- Owner approval remains required for production release, merging into `main`, paid services, irreversible data changes, changing fee/payroll/refund/accounting rules, or decisions about sensitive-document retention that cannot be inferred.
+- Before any CMS schema mutation, document the live schema, backup, migration and rollback path. Do not seed or modify the live site as part of this repository audit.
+

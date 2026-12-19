@@ -1,15 +1,28 @@
-# Wix Astro Blank Template
+# H-MAX fee billing workspace
 
-**[Live demo](https://h6s-1a31f9730cd85b-headlessstack.wix-site-host.com)**
+Astro server application for the H-MAX fee billing workspace. The public marketing site remains at the repository root.
 
-Our Astro templates are still in development and subject to change.
+## Local development
 
-To use a template, follow the [Wix CLI for Headless Quick Start](https://dev.wix.com/docs/go-headless/get-started/quick-starts/wix-managed-headless/quick-start-with-the-wix-cli), and select the desired template during the setup process.
+Use Node.js and npm with the committed `package-lock.json`:
 
-## Need help?
+```sh
+npm ci
+```
 
-For documentation and support, check out:
+The Wix Astro integration needs the app's Wix environment variables. In an authenticated local Wix CLI session, run `npx wix env pull` to populate the ignored local environment file. Do not commit that file or copy its values into source control.
 
-- [Wix Headless Documentation](https://dev.wix.com/docs/go-headless)
-- [Wix SDK Documentation](https://dev.wix.com/docs/sdk)
-- [Community on Discord](https://discord.gg/n6TBrSnYTp)
+```sh
+npm run dev
+npm test
+npm run typecheck
+npm run build
+```
+
+`npm run build` is a local build only. Publishing requires the separate Wix release command and production approval.
+
+## Checks
+
+- `npm test` runs the request-boundary unit tests using Node's built-in test runner.
+- `npm run typecheck` checks the TypeScript source.
+- `npm run build` runs the Wix Astro build. It needs the Wix environment values above, even when no live content is changed.

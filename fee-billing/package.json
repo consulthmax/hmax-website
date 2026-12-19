@@ -6,6 +6,8 @@
     "astro": "astro",
     "dev": "wix dev",
     "build": "wix build",
+    "test": "node --test src/server/request-guards.test.mjs",
+    "typecheck": "tsc --noEmit",
     "wix": "wix",
     "preview": "wix preview",
     "release": "wix release",

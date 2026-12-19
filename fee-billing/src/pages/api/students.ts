@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { members } from "@wix/members";
+import { mutationRequestError } from "../../server/request-guards.mjs";
 
 const STUDENTS = "HmaxStudents";
 const STAFF = "HmaxStaffRoles";
@@ -101,15 +102,10 @@ export const GET: APIRoute = async () => {
 
 export const POST: APIRoute = async ({ request }) => {
   try {
-    const origin = request.headers.get("origin");
-    if (!origin || new URL(origin).origin !== new URL(request.url).origin) {
-      return json({ error: "Cross-origin requests are not allowed." }, 403);
-    }
+    const requestError = mutationRequestError(request);
+    if (requestError) return json({ error: requestError.error }, requestError.status);
     const access = await requireAdmin();
     if (!access.ok) return json({ error: access.message }, access.status);
-    if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
-      return json({ error: "A JSON request is required." }, 415);
-    }
 
     const body = await request.json();
     const studentCode = await generateStudentCode();
