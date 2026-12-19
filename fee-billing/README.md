@@ -23,6 +23,6 @@ npm run build
 
 ## Checks
 
-- `npm test` runs the request-boundary unit tests using Node's built-in test runner.
+- `npm test` runs the request-boundary and staff-role unit tests using Node's built-in test runner.
 - `npm run typecheck` checks the TypeScript source.
 - `npm run build` runs the Wix Astro build. It needs the Wix environment values above, even when no live content is changed.
