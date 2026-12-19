@@ -1,0 +1,76 @@
+---
+import SiteLayout from "../layouts/SiteLayout.astro";
+---
+<SiteLayout title="Audit Trail | H-MAX Fee Billing System" description="Review administrative and financial activity recorded by H-MAX Fee Billing System.">
+  <div class="page">
+    <header class="heading">
+      <div><p class="eyebrow">ADMINISTRATION / CONTROL</p><h1>Audit trail</h1><p class="muted">A read-only history of recorded changes and financial actions.</p></div>
+      <span class="private">Owner / Admin only</span>
+    </header>
+    <section class="notice"><strong>Record integrity</strong><p>Audit entries are read-only here. This screen does not edit or delete historical records. The list shows the latest 100 events; it clearly indicates when older events exist.</p></section>
+    <section class="panel">
+      <div class="toolbar">
+        <input id="search" type="search" placeholder="Search event, student ID, record or staff ID…" aria-label="Search audit events" />
+        <button id="refresh" class="quiet" type="button">Refresh</button>
+      </div>
+      <p id="status" class="status" role="status">Loading audit events…</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Date & time</th><th>Event</th><th>Student ID</th><th>Record</th><th>Performed by</th><th>Details</th></tr></thead>
+          <tbody id="events"><tr><td colspan="6">Loading…</td></tr></tbody>
+        </table>
+      </div>
+      <p id="more" class="foot"></p>
+    </section>
+  </div>
+</SiteLayout>
+<script>
+type AuditEvent = { eventCode?: string; eventType?: string; recordType?: string; recordId?: string; studentCode?: string; performedBy?: string; eventDate?: string; details?: string };
+const body = document.querySelector<HTMLTableSectionElement>("#events")!;
+const status = document.querySelector<HTMLElement>("#status")!;
+const search = document.querySelector<HTMLInputElement>("#search")!;
+const more = document.querySelector<HTMLElement>("#more")!;
+let events: AuditEvent[] = [];
+let hasMore = false;
+function cell(value: unknown) { const td = document.createElement("td"); td.textContent = value == null || value === "" ? "—" : String(value); return td; }
+function render() {
+  const term = search.value.trim().toLowerCase();
+  const visible = events.filter(event => [event.eventCode,event.eventType,event.recordType,event.recordId,event.studentCode,event.performedBy,event.details].some(value => String(value ?? "").toLowerCase().includes(term)));
+  body.replaceChildren();
+  if (!visible.length) {
+    const tr = document.createElement("tr"), td = document.createElement("td");
+    td.colSpan = 6; td.textContent = events.length ? "No events match your search." : "No audit events have been recorded yet.";
+    tr.append(td); body.append(tr);
+  }
+  for (const event of visible) {
+    const tr = document.createElement("tr");
+    const date = event.eventDate ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(event.eventDate)) : "—";
+    tr.append(cell(date), cell(event.eventType), cell(event.studentCode), cell([event.recordType,event.recordId].filter(Boolean).join(" · ")), cell(event.performedBy), cell(event.details));
+    body.append(tr);
+  }
+  more.textContent = hasMore ? "Showing the latest " + events.length + " events. Older events are available but are not included in this view yet." : "Showing " + events.length + " event(s).";
+}
+async function load() {
+  status.textContent = "Loading audit events…";
+  try {
+    const response = await fetch("/api/audit?limit=100", { credentials: "same-origin", headers: { Accept: "application/json" } });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not load audit events.");
+    events = Array.isArray(data.events) ? data.events : [];
+    hasMore = Boolean(data.hasMore);
+    render();
+    status.textContent = "Verified from the private H-MAX audit collection · " + new Date(data.asOf).toLocaleString("en-IN");
+    status.dataset.state = "ok";
+  } catch (error) {
+    events = []; hasMore = false; render();
+    status.textContent = error instanceof Error ? error.message : "Could not load audit events.";
+    status.dataset.state = "error";
+  }
+}
+search.addEventListener("input", render);
+document.querySelector("#refresh")?.addEventListener("click", () => void load());
+void load();
+</script>
+<style>
+.page{max-width:1280px;margin:auto;padding:32px 34px;color:#17243a}.heading,.toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px}.eyebrow{margin:0 0 8px;color:#8292a8;font-size:9px;letter-spacing:1.5px;font-weight:800}h1{font-size:30px;margin:0;letter-spacing:-.7px}.muted{font-size:13px;color:#748399}.private{font-size:10px;background:#eaf0f8;color:#315783;padding:8px 10px;border-radius:7px}.notice,.panel{background:#fff;border:1px solid #e7ecf3;border-radius:12px;padding:22px;margin:20px 0}.notice{background:#f4f7fb;color:#53667f;font-size:11px;line-height:1.7}.notice p{margin:5px 0 0}.toolbar input{flex:1;max-width:420px;border:1px solid #dce3ed;border-radius:7px;padding:10px 11px;font:12px Arial;color:#1d2d44}.quiet{border:1px solid #dce3ed;background:#fff;border-radius:7px;padding:9px 13px;color:#40536c;cursor:pointer}.status{font-size:10px;color:#718096;min-height:14px;margin:15px 0 10px}.status[data-state=error]{color:#a13b35}.status[data-state=ok]{color:#24764b}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;min-width:850px}th{background:#f7f9fc;color:#718096;font-size:10px;padding:11px}td{padding:12px 11px;border-bottom:1px solid #edf0f5;font-size:10px;color:#46566c;max-width:250px;overflow-wrap:anywhere;vertical-align:top}.foot{font-size:10px;color:#8491a2;margin:12px 0 0}@media(max-width:650px){.page{padding:22px 14px}.heading{align-items:flex-start;flex-direction:column}.panel,.notice{padding:15px}.toolbar{align-items:stretch;flex-direction:column}.toolbar input{max-width:none}}
+</style>
