@@ -18,6 +18,7 @@ dist/
 **/dist/
 **/.astro/
 **/.wrangler/
+fee-billing/.local-build-config/
 **/*.log
 **/.install-exit
 wix-project.zip
