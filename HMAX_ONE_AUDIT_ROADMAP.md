@@ -5,6 +5,8 @@
 **Branch:** `codex/hmax-one-manager` (tracks `origin/codex/hmax-one-manager`)  
 **Scope:** Repository, tracked app/configuration, branch history, local checks, and a read-only Wix site/CMS schema inventory. No collection items or production settings were changed.
 
+The owner's complete business scope and operating constraints are recorded in [HMAX_ONE_MASTER_REQUIREMENTS.md](HMAX_ONE_MASTER_REQUIREMENTS.md).
+
 ## Audit findings
 
 ### Application and runtime
@@ -26,7 +28,7 @@
 - The three existing H-MAX collections are Native collections with ADMIN read/insert/update/remove permissions. Billing settings have `settingKey`, `settingValue`, `description`, `updatedAt`, `updatedBy`; waiver/rejoining collections have request number, student code/name, amounts, reason/status and decision fields. Their current app workflows need a code review before extending them.
 - The six route-backed collections are Native and also have ADMIN read/insert/update/remove permissions. The API checks active staff roles before elevated data access. Wix's `allowedDataPermissions` indicated what the connected admin may do; it does not describe visitor permissions.
 - No tracked SQL schema or migration files exist. The Wix site's regional settings are Asia/Kolkata and INR. Site context matched the configured site ID and reported it published on a Free plan; no deploy or release was run.
-- CMS schema marks student and guardian phone fields, free-form notes, payment references/notes and request reasons as `encrypted: false`. No item values were read. Encryption/retention changes need compatibility and privacy review before schema changes.
+- CMS schema marks student and guardian phone fields, free-form notes, payment references/notes and request reasons as `encrypted: false`. No student, payment or customer values were read; only an aggregate staff-role summary was inspected. Encryption/retention changes need compatibility and privacy review before schema changes.
 - Existing code applies server-side elevated Wix Data access after checking the current Wix member against the staff-role collection. Financial writes span multiple collection inserts and therefore are not a database transaction.
 
 ### Authentication, authorization and security
@@ -44,7 +46,7 @@
 - Worktree was clean at audit start. Current branch is `codex/hmax-one-manager` at `96c8f4d`, tracking its same-named origin branch.
 - `main` is at `69a45d0`. The current branch contains the fee-billing foundation and its subsequent work, plus the manager instructions. `origin/development/fee-billing` is at `5252e3a`; current `HEAD` includes that history and is exactly one commit ahead of it (`AGENTS.md`). Do not merge the fee-billing branch blindly; inspect its already-integrated history and validate before any future merge.
 - At audit start, no `node_modules` directory or npm executable was available. Node is available (`v24.22.3`); the existing `package-lock.json` is canonical. Wix CLI rejects pnpm, so a temporary npm CLI was used for local build validation. Normal setup uses `npm ci`.
-- Wix CMS metadata was read through the connected site context; no data records were read. Backup/restore options and production deployment were not inspected.
+- Wix CMS metadata was read through the connected site context; only one aggregate active-owner role summary was read. Backup/restore options and production deployment were not inspected.
 
 ### Progress after the initial audit
 
@@ -52,6 +54,8 @@
 - A temporary npm CLI was used to run the declared `npm run build` command. Build passed with build-only placeholder Wix environment values. Real Wix IDs/secrets were not read or changed; a build against the authorized local Wix environment remains unverified.
 - Added a shared same-origin JSON request guard to student, staff, payment and billing mutation routes, plus tests for missing/invalid/cross-origin requests and content-type checks.
 - Centralized staff-role normalization and allow-list checks across all protected server API routes without changing their existing role allow-lists.
+- The master requirement now defines the business roles and least-privilege intent. Current API routes now enforce assigned permissions within each role's maximum capability set; new staff records receive the documented default permissions. Owner `ALL` access remains valid. Consultancy/cafe capabilities will be introduced with those modules, not granted to current coaching routes.
+- Latest verification after permission enforcement: 8/8 unit tests pass, `tsc --noEmit` passes, and `git diff --check` passes. The Wix CLI build could not start because the local CLI did not detect a supported npm/yarn package manager; the build remains unverified for this change.
 - Added `npm test` and `npm run typecheck` commands and local setup instructions. The unit tests (6/6), TypeScript check and local Wix build passed.
 - No repository source test existed before this work. No Wix item values, CMS schema, production deployment or paid service was changed. Build artifacts containing placeholders were removed after verification; ignored `node_modules` remain local.
 
@@ -60,7 +64,7 @@
 Priorities follow the repository instructions and known dependencies. Each slice should retain the existing marketing site and fee-billing behavior.
 
 1. **Close the repository/deployment audit.** The live Wix site and collection metadata are now inspected read-only. Confirm how the root public site relates to the Wix app and verify backup/restore options before any schema work.
-2. **Harden shared access and financial integrity.** Shared CSRF/content-type and role allow-list checks now cover the current protected routes. Granular capability enforcement is prepared but awaits owner approval of the route-to-permission map, especially accountant dashboard and admin audit access. The current active owner has `ALL` and remains unaffected. Design payment idempotency and partial-write recovery before changing payment behavior; inspect CMS uniqueness capabilities and backup/rollback first. Preserve current waiver, rejoining and billing-settings data/workflows.
+2. **Harden shared access and financial integrity.** Shared CSRF/content-type and permission checks cover current protected routes. Role defaults are least-privilege and constrained by stored tags. Design payment idempotency and partial-write recovery before changing payment behavior; inspect CMS uniqueness capabilities and backup/rollback first. Preserve current waiver, rejoining and billing-settings data/workflows.
 3. **Owner dashboard and shared foundation.** Extend existing dashboard/navigation and CMS model for business separation, staff profiles, tasks/attendance, CRM, finance and audit coverage. Add fields/collections only after schema inventory, backup and rollback notes.
 4. **Coaching vertical slice.** Build on existing student, ledger, payment and receipt flows for configurable courses/batches, attendance and fee plans, then the student portal and permitted study library.
 5. **Consultancy vertical slice.** Add configurable service/course catalogue, leads, follow-ups, applications/checklists and customer ledger using the shared authorization and finance foundations.
@@ -71,6 +75,5 @@ Priorities follow the repository instructions and known dependencies. Each slice
 
 - Safe immediately: documentation, code review, local reversible UI/server changes, and non-production checks that do not alter Wix data or publish the app.
 - Owner approval remains required for production release, merging into `main`, paid services, irreversible data changes, changing fee/payroll/refund/accounting rules, or decisions about sensitive-document retention that cannot be inferred.
-- Owner approval is required before changing role-to-permission behavior where the stored tags do not specify the intended route access. Until that policy is confirmed, retain existing role allow-lists.
 - Before any CMS schema mutation, document the live schema, backup, migration and rollback path. Do not seed or modify the live site as part of this repository audit.
 

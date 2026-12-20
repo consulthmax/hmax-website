@@ -3,13 +3,13 @@ import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { members } from "@wix/members";
 import { mutationRequestError } from "../../server/request-guards.mjs";
-import { hasAnyStaffRole, normalizeStaffRole } from "../../server/roles.mjs";
+import { hasAnyStaffPermission, normalizeStaffRole } from "../../server/roles.mjs";
 
 const STUDENTS = "HmaxStudents";
 const STAFF = "HmaxStaffRoles";
 const AUDIT = "HmaxAuditLogs";
 
-type StaffRole = { userId?: string; role?: string; isActive?: boolean };
+type StaffRole = { userId?: string; role?: string; isActive?: boolean; assignedPermissions?: string[] };
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -17,7 +17,7 @@ const json = (body: unknown, status = 200) =>
     headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
   });
 
-async function requireAdmin(allowedRoles: string[] = ["owner", "admin"]) {
+async function requirePermission(required: string[]) {
   let memberId: string | undefined;
   try {
     const current = await members.getCurrentMember();
@@ -40,7 +40,7 @@ async function requireAdmin(allowedRoles: string[] = ["owner", "admin"]) {
 
   const staff = (result.items?.[0] ?? null) as StaffRole | null;
   const role = normalizeStaffRole(staff?.role);
-  if (!staff || !hasAnyStaffRole(role, allowedRoles)) {
+  if (!staff || !hasAnyStaffPermission(role, staff.assignedPermissions, required)) {
     return { ok: false as const, status: 403, message: "You do not have permission to manage students." };
   }
   return { ok: true as const, memberId, role };
@@ -72,7 +72,7 @@ function validDate(value: unknown): Date | null {
 
 export const GET: APIRoute = async () => {
   try {
-    const access = await requireAdmin(["owner", "admin", "accountant"]);
+    const access = await requirePermission(["VIEW_STUDENTS"]);
     if (!access.ok) return json({ error: access.message }, access.status);
 
     const elevatedQuery = auth.elevate(items.query);
@@ -105,7 +105,7 @@ export const POST: APIRoute = async ({ request }) => {
   try {
     const requestError = mutationRequestError(request);
     if (requestError) return json({ error: requestError.error }, requestError.status);
-    const access = await requireAdmin();
+    const access = await requirePermission(["MANAGE_STUDENTS"]);
     if (!access.ok) return json({ error: access.message }, access.status);
 
     const body = await request.json();

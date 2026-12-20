@@ -2,7 +2,7 @@ import type { APIRoute } from "astro";
 import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { members } from "@wix/members";
-import { hasAnyStaffRole, normalizeStaffRole } from "../../server/roles.mjs";
+import { hasAnyStaffPermission, normalizeStaffRole } from "../../server/roles.mjs";
 
 const STAFF="HmaxStaffRoles", STUDENTS="HmaxStudents", LEDGER="HmaxFeeLedger";
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","Vary":"Cookie"}});
@@ -12,8 +12,8 @@ async function authorize(){
  try{const c=await members.getCurrentMember(),m=(c as any)?.member??c;id=m?._id??m?.id;}catch{return{ok:false as const,status:401,error:"Please sign in first."};}
  if(!id)return{ok:false as const,status:401,error:"Please sign in first."};
  const q=auth.elevate(items.query),r=await q(STAFF).eq("userId",id).eq("isActive",true).limit(1).find();
- const role=normalizeStaffRole(r.items?.[0]?.role);
- if(!hasAnyStaffRole(role,["owner","admin","accountant"]))return{ok:false as const,status:403,error:"You do not have permission to view fee ledgers."};
+ const staff=r.items?.[0] as any, role=normalizeStaffRole(staff?.role);
+ if(!hasAnyStaffPermission(role,staff?.assignedPermissions,["VIEW_LEDGER","MANAGE_PAYMENTS","MANAGE_BILLING"]))return{ok:false as const,status:403,error:"You do not have permission to view fee ledgers."};
  return{ok:true as const};
 }
 export const GET:APIRoute=async({url})=>{
