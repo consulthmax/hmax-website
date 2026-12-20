@@ -15,6 +15,7 @@ Serve Classes 1–10, primarily CBSE and BSEB. The workspace must support:
 - Attendance, tests, marks, results and student/parent feedback.
 - Configurable fee plans and academic sessions, monthly charges, collection, dues, ledger and receipts.
 - A permitted study library for PDF, video, audio and MCQ material.
+- Within the existing study portal, teachers/admins can upload and organize weekly test questions by class, batch, subject and week. Students can see only tests allowed for their own class/batch, attempt or download them as permitted, and view their own marks/result after checking. The owner/staff can see upload, test date, submission and result status. Do not create a separate duplicate portal.
 - A student login that reveals only that student's fee, attendance, result and allowed material.
 - Teacher management, attendance, salary and incentives.
 - Batch-wise and monthly reports.
@@ -46,6 +47,7 @@ Provide one owner dashboard with business-wise and combined views for:
 - Staff attendance, salary, incentives, tasks and performance.
 - Enquiries, follow-ups, admissions and conversion.
 - Notifications, reminders, audit trail, backup and restore operations.
+- A separate owner-only Instagram automation page showing total posts, each post's content/preview, date/time, destination account or platform, and posting result/status. It must read from the existing automation workflow and show failed/pending posts clearly; never report a post as published without confirmation from the platform.
 
 Financial events must retain their business, actor, date, reference and audit history. Prevent silent payment loss or duplication.
 
