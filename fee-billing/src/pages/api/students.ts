@@ -4,6 +4,7 @@ import { items } from "@wix/data";
 import { members } from "@wix/members";
 import { mutationRequestError } from "../../server/request-guards.mjs";
 import { hasAnyStaffPermission, normalizeStaffRole } from "../../server/roles.mjs";
+import { parseStudentOffset, STUDENT_MAX_OFFSET, STUDENT_PAGE_SIZE } from "../../server/student-pagination.mjs";
 
 const STUDENTS = "HmaxStudents";
 const STAFF = "HmaxStaffRoles";
@@ -70,15 +71,20 @@ function validDate(value: unknown): Date | null {
   return date;
 }
 
-export const GET: APIRoute = async () => {
+export const GET: APIRoute = async ({ url }) => {
   try {
     const access = await requirePermission(["VIEW_STUDENTS"]);
     if (!access.ok) return json({ error: access.message }, access.status);
 
     const elevatedQuery = auth.elevate(items.query);
+    const offset = parseStudentOffset(url.searchParams.get("offset"));
+    if (url.searchParams.has("offset") && Number(url.searchParams.get("offset")) > STUDENT_MAX_OFFSET) {
+      return json({ error: "Student register page is beyond the safe navigation limit." }, 400);
+    }
     const result = await elevatedQuery(STUDENTS)
       .descending("_createdDate")
-      .limit(100)
+      .skip(offset)
+      .limit(STUDENT_PAGE_SIZE)
       .find();
 
     const students = (result.items ?? []).map((item: Record<string, unknown>) => ({
@@ -94,7 +100,8 @@ export const GET: APIRoute = async () => {
       accountStatus: item.accountStatus,
       joinedOn: item.joinedOn,
     }));
-    return json({ students, hasNext: result.hasNext?.() ?? false });
+    const hasNext = result.hasNext?.() ?? false;
+    return json({ students, offset, hasNext, nextOffset: hasNext && offset < STUDENT_MAX_OFFSET ? offset + STUDENT_PAGE_SIZE : null });
   } catch (error) {
     console.error("GET /api/students failed", error);
     return json({ error: "Unable to load student records. Please try again." }, 500);

@@ -38,7 +38,7 @@ import SiteLayout from "../layouts/SiteLayout.astro";
       <div class="list-heading"><div><p class="eyebrow">MASTER DATA</p><h2>Registered students</h2></div><input id="student-search" class="search" type="search" placeholder="Search name, ID, class or phone…" aria-label="Search students" /></div>
       <div id="feedback" class="feedback" role="status">Loading secure student records…</div>
       <div class="table-wrap"><table><thead><tr><th>Student</th><th>Class / Batch</th><th>Contact</th><th>Monthly fee</th><th>Account</th></tr></thead><tbody id="student-rows"></tbody></table></div>
-      <p class="table-foot" id="table-foot">Only the first 100 records are shown.</p>
+      <div class="pagination"><p class="table-foot" id="table-foot">Showing newest student records first.</p><div><button class="quiet" id="previous-page" type="button" disabled>Previous</button><button class="quiet" id="next-page" type="button" disabled>Next</button></div></div>
     </section>
   </div>
 </SiteLayout>
@@ -56,7 +56,12 @@ import SiteLayout from "../layouts/SiteLayout.astro";
   const formPanel = document.querySelector<HTMLElement>("#student-form-panel")!;
   const form = document.querySelector<HTMLFormElement>("#student-form")!;
   const saveButton = document.querySelector<HTMLButtonElement>("#save-student")!;
+  const previousButton = document.querySelector<HTMLButtonElement>("#previous-page")!;
+  const nextButton = document.querySelector<HTMLButtonElement>("#next-page")!;
   let students: Student[] = [];
+  let currentOffset = 0;
+  let hasNextPage = false;
+  let hasMoreBeyondLimit = false;
 
   function applyFormDefaults() {
     const today = new Date();
@@ -101,17 +106,27 @@ import SiteLayout from "../layouts/SiteLayout.astro";
     }
     document.querySelector("#student-count")!.textContent = String(students.length);
     document.querySelector("#active-count")!.textContent = String(students.filter((s) => s.accountStatus === "ACTIVE").length);
-    feedback.textContent = students.length ? (visible.length + " student record(s) shown.") : "No student records found. Add the first student to begin the register.";
+    previousButton.disabled = currentOffset === 0;
+    nextButton.disabled = !hasNextPage;
+    const firstRecord = students.length ? currentOffset + 1 : 0;
+    const lastRecord = currentOffset + students.length;
+    document.querySelector("#table-foot")!.textContent = hasMoreBeyondLimit
+      ? `Showing records ${firstRecord}–${lastRecord}. The safe page-navigation limit was reached.`
+      : students.length ? `Showing records ${firstRecord}–${lastRecord}. Search applies to this page.` : "No student records on this page.";
+    feedback.textContent = students.length ? (visible.length + " student record(s) shown on this page.") : currentOffset === 0 ? "No student records found. Add the first student to begin the register." : "No student records on this page.";
     feedback.dataset.state = students.length ? "ok" : "empty";
   }
 
-  async function loadStudents() {
+  async function loadStudents(offset = 0) {
     feedback.textContent = "Loading secure student records…";
     try {
-      const response = await fetch("/api/students", { credentials: "same-origin", headers: { Accept: "application/json" } });
+      const response = await fetch("/api/students?offset=" + encodeURIComponent(String(offset)), { credentials: "same-origin", headers: { Accept: "application/json" } });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not load student records.");
       students = Array.isArray(data.students) ? data.students : [];
+      currentOffset = Number(data.offset) || 0;
+      hasNextPage = Boolean(data.hasNext) && data.nextOffset !== null;
+      hasMoreBeyondLimit = Boolean(data.hasNext) && data.nextOffset === null;
       render();
     } catch (error) {
       feedback.textContent = error instanceof Error ? error.message : "Could not load student records.";
@@ -129,6 +144,8 @@ import SiteLayout from "../layouts/SiteLayout.astro";
   document.querySelector("#hide-form")?.addEventListener("click", () => openForm(false));
   document.querySelector("#cancel-form")?.addEventListener("click", () => openForm(false));
   search.addEventListener("input", render);
+  previousButton.addEventListener("click", () => { if (currentOffset >= 100) void loadStudents(currentOffset - 100); });
+  nextButton.addEventListener("click", () => { if (hasNextPage) void loadStudents(currentOffset + 100); });
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -159,7 +176,7 @@ import SiteLayout from "../layouts/SiteLayout.astro";
       form.reset();
       applyFormDefaults();
       openForm(false);
-      await loadStudents();
+      await loadStudents(0);
       feedback.textContent = "Student " + (data.student?.studentCode || "") + " saved successfully.";
       feedback.dataset.state = "ok";
     } catch (error) {
@@ -192,7 +209,7 @@ import SiteLayout from "../layouts/SiteLayout.astro";
   input,textarea{width:100%;border:1px solid #dce3ed;border-radius:7px;padding:10px 11px;background:#fff;color:#1d2d44;font:12px Arial,sans-serif;outline:none}
   input:focus,textarea:focus{border-color:#5478a8;box-shadow:0 0 0 3px #5478a81a}
   .wide{grid-column:1/-1}.form-hint,.table-foot{font-size:10px;color:#8491a2;line-height:1.6}.form-hint{margin:14px 0}
-  .form-actions{display:flex;justify-content:flex-end;gap:9px}
+  .form-actions{display:flex;justify-content:flex-end;gap:9px}.pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px}.pagination>div{display:flex;gap:7px}.pagination button:disabled{opacity:.5;cursor:not-allowed}
   .list-heading{margin-bottom:17px}.search{max-width:310px}
   .feedback{padding:12px 13px;margin-bottom:12px;border-radius:7px;background:#f1f5fa;color:#526780;font-size:11px}
   .feedback[data-state="error"]{background:#fff0ef;color:#a13b35}.feedback[data-state="ok"]{background:#edf7f1;color:#26734c}
@@ -205,5 +222,5 @@ import SiteLayout from "../layouts/SiteLayout.astro";
   .table-foot{margin:12px 0 0}
   [hidden]{display:none!important}
   @media(max-width:850px){.students-page{padding:24px 18px}.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-  @media(max-width:560px){.students-page{padding:20px 13px}.page-heading,.list-heading{align-items:flex-start;flex-direction:column}.summary{gap:8px}.summary article{padding:12px}.summary span{font-size:9px}.summary strong{font-size:19px}.form-grid{grid-template-columns:1fr}.wide{grid-column:auto}.search{max-width:none}.panel{padding:16px}}
+  @media(max-width:560px){.students-page{padding:20px 13px}.page-heading,.list-heading{align-items:flex-start;flex-direction:column}.summary{gap:8px}.summary article{padding:12px}.summary span{font-size:9px}.summary strong{font-size:19px}.form-grid{grid-template-columns:1fr}.wide{grid-column:auto}.search{max-width:none}.panel{padding:16px}.pagination{align-items:flex-start;flex-direction:column}}
 </style>
