@@ -4,6 +4,8 @@ import { items } from "@wix/data";
 import { members } from "@wix/members";
 import { mutationRequestError } from "../../server/request-guards.mjs";
 import { hasAnyStaffPermission, normalizeStaffRole } from "../../server/roles.mjs";
+import { resolveBillingSettings } from "../../server/billing-settings.mjs";
+import { resolveStudentMonthlyFee } from "../../server/fee-policy.mjs";
 
 const STUDENTS="HmaxStudents", LEDGER="HmaxFeeLedger", RUNS="HmaxBillingRuns", STAFF="HmaxStaffRoles", AUDIT="HmaxAuditLogs";
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
@@ -34,13 +36,16 @@ export const POST:APIRoute=async({request})=>{
   const access=await requireAdmin();if(!access.ok)return json({error:access.message},access.status);
   const body=await request.json();const billingMonth=body?.billingMonth;
   if(!monthValid(billingMonth))return json({error:"Choose a valid billing month."},400);
-  if(billingMonth<"2027-04")return json({error:"Monthly billing starts from April 2027."},400);
   const indiaParts=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit"}).formatToParts(new Date());
   const currentIndiaMonth=indiaParts.find(part=>part.type==="year")!.value+"-"+indiaParts.find(part=>part.type==="month")!.value;
   if(billingMonth>currentIndiaMonth)return json({error:"Future-month billing is blocked. You can generate a bill only for the current or a past month."},400);
   const [year,month]=billingMonth.split("-").map(Number);
   const start=new Date(Date.UTC(year,month-1,1));const end=new Date(Date.UTC(year,month,0,23,59,59,999));
   const query=auth.elevate(items.query);
+  const settingsResult=await query("HmaxSystemSettings").limit(100).find();
+  if(settingsResult.hasNext?.())return json({error:"Billing settings exceed the safe review limit."},503);
+  const policy=resolveBillingSettings((settingsResult.items??[]).map((item:any)=>({settingKey:item.settingKey,settingValue:item.settingValue})));
+  if(!policy)return json({error:"The approved monthly fee policy is unavailable. No bills were created."},503);
   const existingRun=await query(RUNS).eq("billingMonth",billingMonth).limit(1).find();
   if(existingRun.items?.length)return json({error:"A billing run record already exists for "+billingMonth+". Review the run history before retrying; duplicate runs are blocked."},409);
 
@@ -51,9 +56,9 @@ export const POST:APIRoute=async({request})=>{
   // Validate the complete cohort before writing the first ledger entry.
   const prepared=students.map(student=>{
    const studentCode=String(student.studentCode??"").trim();
-   const fee=num(student.monthlyFee);
+   const fee=resolveStudentMonthlyFee(student,billingMonth,policy);
    if(!studentCode)throw new Error("An eligible student is missing a Student ID. No bills were created.");
-   if(fee<0||fee>100000)throw new Error("Invalid monthly fee found for student "+studentCode+". No bills were created.");
+   if(fee===null||fee<0||fee>100000)throw new Error("Invalid monthly fee found for student "+studentCode+". No bills were created.");
    return {student,studentCode,fee,transactionCode:"FEE-"+studentCode+"-"+billingMonth};
   });
   const insert=auth.elevate(items.insert);

@@ -5,8 +5,8 @@ import SiteLayout from "../layouts/SiteLayout.astro";
   <div class="page">
     <header class="heading"><div><p class="eyebrow">MANAGEMENT / BILLING</p><h1>Monthly billing</h1><p class="muted">Create one monthly fee charge for each eligible active student.</p></div><span class="currency">INR · Asia/Kolkata</span></header>
     <section class="panel controls">
-      <div><label for="billing-month">Billing month</label><input id="billing-month" type="month" min="2027-04" value="2027-04" /></div>
-      <div class="policy"><small>Default fee policy</small><strong>₹700 / student</strong><small>Effective 1 April 2027 · Individual fee overrides apply</small></div>
+      <div><label for="billing-month">Billing month</label><input id="billing-month" type="month" /></div>
+      <div class="policy"><small>Coaching fee policy</small><strong>₹500 / month · Class 1–7 & Competition</strong><small>From April 2027: Class 8–10 ₹700/month. Existing dues remain unchanged.</small></div>
       <button id="run-billing" class="primary">Generate monthly bills</button>
     </section>
     <section class="metrics">
@@ -31,12 +31,8 @@ function setMessage(text:string,state="info"){message.textContent=text;message.d
 const indiaParts=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit"}).formatToParts(new Date());
 const currentIndiaMonth=indiaParts.find(part=>part.type==="year")!.value+"-"+indiaParts.find(part=>part.type==="month")!.value;
 monthInput.max=currentIndiaMonth;
-if(currentIndiaMonth<"2027-04"){
- runButton.disabled=true;
- setMessage("Monthly billing opens on 1 April 2027. You can prepare student records now.","info");
-}else if(monthInput.value>currentIndiaMonth){
- monthInput.value=currentIndiaMonth;
-}
+monthInput.value=currentIndiaMonth;
+if(monthInput.value>currentIndiaMonth)monthInput.value=currentIndiaMonth;
 async function loadRuns(){
  try{
   const r=await fetch("/api/billing",{credentials:"same-origin",headers:{Accept:"application/json"}});
@@ -50,7 +46,6 @@ async function loadRuns(){
 runButton.addEventListener("click",async()=>{
  const month=monthInput.value;
  if(!month){setMessage("Please select a billing month.","error");return;}
- if(month<"2027-04"){setMessage("Monthly billing starts from April 2027. Earlier dues must be entered through an approved opening-balance process.","error");return;}
  if(!confirm("Generate monthly bills for "+month+"? Each eligible student will be charged only once for this month."))return;
  runButton.disabled=true;runButton.textContent="Processing…";setMessage("Generating bills. Please keep this page open.");
  try{

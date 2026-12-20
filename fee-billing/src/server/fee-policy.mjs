@@ -1,0 +1,25 @@
+const MONTH_RE = /^20\d{2}-(0[1-9]|1[0-2])$/;
+
+function isCompetitionBatch(value) {
+  return /\bcompetition\b/i.test(String(value ?? ""));
+}
+
+function isHigherClass(value) {
+  const text = String(value ?? "").trim().toLowerCase();
+  return /\b(?:class\s*)?(?:8|9|10|viii|ix|x)\b/.test(text);
+}
+
+export function resolveStudentMonthlyFee(student, billingMonth, policy) {
+  if (!MONTH_RE.test(billingMonth) || !policy || !MONTH_RE.test(policy.effectiveFrom?.slice(0, 7) ?? "")) return null;
+  const storedFee = Number(student?.monthlyFee);
+  if (!Number.isFinite(storedFee) || storedFee < 0 || storedFee > 100000) return null;
+  if (billingMonth < policy.effectiveFrom.slice(0, 7)) return storedFee;
+  if (isCompetitionBatch(student?.batchName)) return policy.baseMonthlyFee;
+  return isHigherClass(student?.className) ? policy.higherClassMonthlyFee : policy.baseMonthlyFee;
+}
+
+export function defaultStudentMonthlyFee(student, policy) {
+  if (!policy) return null;
+  if (isCompetitionBatch(student?.batchName)) return policy.baseMonthlyFee;
+  return isHigherClass(student?.className) ? policy.higherClassMonthlyFee : policy.baseMonthlyFee;
+}

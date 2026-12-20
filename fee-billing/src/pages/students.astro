@@ -62,6 +62,24 @@ import SiteLayout from "../layouts/SiteLayout.astro";
   let currentOffset = 0;
   let hasNextPage = false;
   let hasMoreBeyondLimit = false;
+  let feePolicy: { defaultMonthlyFee: number; baseMonthlyFee: number; effectiveFrom: string } | null = null;
+
+  function suggestedFee() {
+    if (!feePolicy) return null;
+    const className = (form.elements.namedItem("className") as HTMLInputElement).value.trim().toLowerCase();
+    const batchName = (form.elements.namedItem("batchName") as HTMLInputElement).value.trim().toLowerCase();
+    if (batchName.includes("competition")) return feePolicy.baseMonthlyFee;
+    const indiaParts = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit" }).formatToParts(new Date());
+    const currentMonth = `${indiaParts.find((part) => part.type === "year")!.value}-${indiaParts.find((part) => part.type === "month")!.value}`;
+    return currentMonth >= feePolicy.effectiveFrom.slice(0, 7) && /\b(?:class\s*)?(?:8|9|10|viii|ix|x)\b/.test(className)
+      ? feePolicy.defaultMonthlyFee : feePolicy.baseMonthlyFee;
+  }
+
+  function updateSuggestedFee() {
+    const feeInput = form.elements.namedItem("monthlyFee") as HTMLInputElement;
+    const value = suggestedFee();
+    if (value !== null) feeInput.value = String(value);
+  }
 
   async function applyFormDefaults() {
     const today = new Date();
@@ -75,10 +93,10 @@ import SiteLayout from "../layouts/SiteLayout.astro";
       const response = await fetch("/api/billing-settings", { credentials: "same-origin", headers: { Accept: "application/json" } });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Billing defaults are unavailable.");
-      const [year, month, day] = String(data.effectiveFrom).split("-");
-      feeInput.value = String(data.defaultMonthlyFee);
-      billingDateInput.value = `${day}/${month}/${year}`;
-      defaultsHelp.textContent = `Standard fee ₹${Number(data.defaultMonthlyFee).toLocaleString("en-IN")} applies from ${day}/${month}/${year}. Change either value for this student when required.`;
+      feePolicy = data;
+      billingDateInput.value = "";
+      updateSuggestedFee();
+      defaultsHelp.textContent = `Monthly fee: ₹${data.baseMonthlyFee} for Class 1–7 and Competition; ₹${data.defaultMonthlyFee} for Class 8–10 from 01/04/${data.effectiveFrom.slice(0, 4)}. Billing start date is this student's own date; existing dues are preserved.`;
     } catch {
       defaultsHelp.textContent = "Saved billing defaults could not be loaded. Enter the approved fee and start date for this student.";
     }
@@ -157,6 +175,8 @@ import SiteLayout from "../layouts/SiteLayout.astro";
   document.querySelector("#hide-form")?.addEventListener("click", () => openForm(false));
   document.querySelector("#cancel-form")?.addEventListener("click", () => openForm(false));
   search.addEventListener("input", render);
+  form.elements.namedItem("className")?.addEventListener("input", updateSuggestedFee);
+  form.elements.namedItem("batchName")?.addEventListener("input", updateSuggestedFee);
   previousButton.addEventListener("click", () => { if (currentOffset >= 100) void loadStudents(currentOffset - 100); });
   nextButton.addEventListener("click", () => { if (hasNextPage) void loadStudents(currentOffset + 100); });
 

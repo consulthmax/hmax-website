@@ -27,8 +27,8 @@ import SiteLayout from "../layouts/SiteLayout.astro";
     <section class="lower-grid">
       <article class="panel" id="billing">
         <div class="panel-head"><div><p class="eyebrow">BILLING POLICY</p><h2>Monthly fee settings</h2></div><span class="tag" id="billing-settings-state">Private settings</span></div>
-        <div class="fee-row"><div><small>Default monthly fee</small><strong id="default-monthly-fee">Sign in to view</strong></div><div class="fee-date"><small>Effective from</small><strong id="default-fee-date">—</strong></div></div>
-        <p class="panel-note">The default and effective date load from existing private H-MAX settings. Individual student fees remain configurable.</p>
+        <div class="fee-row"><div><small>Classes 1–7 & Competition</small><strong>₹500 / month</strong></div><div class="fee-date"><small>Classes 8–10 from 1 April 2027</small><strong id="default-monthly-fee">Sign in to view</strong></div></div>
+        <p class="panel-note">Student billing start dates are separate. Existing dues and ledger history remain unchanged.</p>
       </article>
       <article class="panel" id="students">
         <div class="panel-head"><div><p class="eyebrow">ACCESS SETUP</p><h2>Core modules</h2></div></div>
@@ -71,7 +71,7 @@ async function loadBillingSettings(){
   const response=await fetch("/api/billing-settings",{credentials:"same-origin",headers:{Accept:"application/json"}});
   const data=await response.json();
   if(!response.ok)throw new Error(data.error||"Private settings are unavailable.");
-  document.querySelector("#default-monthly-fee")!.textContent=new Intl.NumberFormat("en-IN",{style:"currency",currency:data.currency}).format(data.defaultMonthlyFee)+" / student";
+  document.querySelector("#default-monthly-fee")!.textContent=new Intl.NumberFormat("en-IN",{style:"currency",currency:data.currency}).format(data.defaultMonthlyFee)+" / month";
   document.querySelector("#default-fee-date")!.textContent=new Date(data.effectiveFrom+"T00:00:00").toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});
   state.textContent="Configured";
  }catch{

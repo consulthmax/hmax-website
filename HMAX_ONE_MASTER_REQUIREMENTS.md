@@ -70,6 +70,7 @@ Every protected server operation must check both the signed-in identity and the 
 ## Data, privacy and financial rules
 
 - Course catalogues, service rates, fees and academic sessions are configurable. Do not hardcode one fee, course list or service rate as permanent.
+- Confirmed coaching fee rule (owner, 2026-12-20): current monthly rate is ₹500 per student. From 1 April 2027, only Classes 8, 9 and 10 are ₹700/month. Classes 1–7 and Competition batch remain ₹500/month. Competition batch takes precedence if a student is also labeled with a school class. Keep each student's billing start date separate from this rate-change date. Never rewrite existing fee-ledger entries or dues when applying the new rate; historical months use the student's saved rate, and the new tier is calculated only for April 2027 onward.
 - Preserve current fee-billing, waiver, rejoining and billing-settings behavior while extending it.
 - Treat student, guardian, customer and application details as sensitive. Restrict access, collect only required files, document a retention period before implementing storage, and support secure deletion when approved.
 - Do not change fees, salary, incentives, refunds, accounting treatment, privacy retention or live permissions without an explicit business rule and required owner approval.
