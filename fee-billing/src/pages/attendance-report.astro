@@ -1,0 +1,63 @@
+---
+import SiteLayout from "../layouts/SiteLayout.astro";
+---
+<SiteLayout title="Monthly Attendance Report | H-MAX" description="Private monthly coaching attendance summary by batch.">
+  <div class="report-page">
+    <header class="heading">
+      <div><p class="eyebrow">H-MAX COACHING / REPORTS</p><h1>Monthly attendance</h1><p>Batch-wise marked attendance summary. This report does not show student names.</p></div>
+      <form id="month-form"><label for="month">Report month</label><input id="month" name="month" type="month" required /><button type="submit">View report</button></form>
+    </header>
+    <p id="message" class="message" role="status" aria-live="polite">Choose a month to load the report.</p>
+    <section id="summary" class="cards" aria-label="Attendance totals" hidden></section>
+    <section id="batches" class="panel" hidden><div class="panel-head"><h2>Batch summary</h2><span id="as-of"></span></div><div class="table-wrap"><table><thead><tr><th>Batch</th><th>Marked</th><th>Present</th><th>Absent</th><th>Late</th><th>Excused</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+  </div>
+</SiteLayout>
+<script>
+type BatchSummary = { batchName: string; marked: number; present: number; absent: number; late: number; excused: number };
+type AttendanceReport = { month: string; marked: number; present: number; absent: number; late: number; excused: number; attendanceDays: number; batches: BatchSummary[] };
+const form = document.querySelector<HTMLFormElement>("#month-form")!;
+const monthInput = document.querySelector<HTMLInputElement>("#month")!;
+const message = document.querySelector<HTMLParagraphElement>("#message")!;
+const summary = document.querySelector<HTMLElement>("#summary")!;
+const batches = document.querySelector<HTMLElement>("#batches")!;
+const rows = document.querySelector<HTMLTableSectionElement>("#rows")!;
+const monthNow = new Date();
+monthInput.value = `${monthNow.getFullYear()}-${String(monthNow.getMonth() + 1).padStart(2, "0")}`;
+function showMessage(text: string, state: "info" | "error" | "empty" = "info") { message.textContent = text; message.dataset.state = state; }
+function render(report: AttendanceReport) {
+  summary.replaceChildren();
+  for (const [label, value] of [["Marked records", report.marked], ["Present", report.present], ["Absent", report.absent], ["Late", report.late], ["Excused", report.excused], ["Days with attendance", report.attendanceDays]] as const) {
+    const card = document.createElement("article");
+    const title = document.createElement("small"); title.textContent = label;
+    const total = document.createElement("strong"); total.textContent = String(value);
+    card.append(title, total); summary.append(card);
+  }
+  rows.replaceChildren();
+  for (const batch of report.batches) {
+    const row = document.createElement("tr");
+    for (const value of [batch.batchName, batch.marked, batch.present, batch.absent, batch.late, batch.excused]) {
+      const cell = document.createElement("td"); cell.textContent = String(value); row.append(cell);
+    }
+    rows.append(row);
+  }
+  if (!report.batches.length) {
+    const row = document.createElement("tr"), cell = document.createElement("td");
+    cell.colSpan = 6; cell.textContent = "No attendance entries were recorded for this month."; row.append(cell); rows.append(row);
+  }
+  summary.hidden = false; batches.hidden = false;
+}
+form.addEventListener("submit", async event => {
+  event.preventDefault(); showMessage("Loading monthly summary…"); summary.hidden = true; batches.hidden = true;
+  try {
+    const response = await fetch(`/api/attendance-report?month=${encodeURIComponent(monthInput.value)}`, { credentials: "same-origin", headers: { Accept: "application/json" } });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not load the report.");
+    render(data as AttendanceReport);
+    showMessage(data.marked ? `Showing ${data.month} attendance summary.` : `No attendance was recorded in ${data.month}.`, data.marked ? "info" : "empty");
+  } catch (error) { showMessage(error instanceof Error ? error.message : "Could not load the report.", "error"); }
+});
+form.requestSubmit();
+</script>
+<style>
+.report-page{max-width:1120px;margin:auto;padding:30px 32px;color:#17243a}.heading{display:flex;justify-content:space-between;align-items:flex-end;gap:18px}.eyebrow{margin:0 0 8px;color:#8292a8;font-size:9px;letter-spacing:1.5px;font-weight:800}h1{margin:0;font-size:29px}.heading p:not(.eyebrow){font-size:12px;color:#748399}form{display:flex;align-items:flex-end;gap:8px}label{display:flex;flex-direction:column;gap:6px;color:#52647a;font-size:10px;font-weight:700}input,button{border:1px solid #dce3ed;border-radius:7px;padding:9px 11px;background:#fff;color:#1d2d44;font:12px Arial}button{border:0;background:#173967;color:white;font-weight:700;cursor:pointer}.message{margin:18px 0;padding:11px 13px;border-radius:7px;background:#f1f5fa;color:#526780;font-size:11px}.message[data-state=error]{background:#fff0ef;color:#a13b35}.message[data-state=empty]{background:#fbf4e4;color:#8a6a2b}.cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}.cards article,.panel{background:#fff;border:1px solid #e7ecf3;border-radius:10px}.cards article{padding:14px}.cards small,.cards strong{display:block}.cards small{font-size:9px;color:#8290a2}.cards strong{margin-top:7px;font-size:22px;color:#173967}.panel{margin-top:15px;padding:18px}.panel-head{display:flex;align-items:center;justify-content:space-between}.panel h2{margin:0;font-size:16px}.panel-head span{font-size:10px;color:#8290a2}.table-wrap{overflow:auto;margin-top:12px}table{width:100%;border-collapse:collapse;min-width:580px;text-align:left}th{padding:10px;background:#f7f9fc;color:#718096;font-size:10px}td{padding:11px;border-bottom:1px solid #edf0f5;color:#46566c;font-size:11px}td:first-child{font-weight:700;color:#1d3557}@media(max-width:900px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:620px){.report-page{padding:20px 13px}.heading{align-items:flex-start;flex-direction:column}.heading form{width:100%;flex-wrap:wrap}.heading form label{flex:1}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.panel{padding:13px}}
+</style>

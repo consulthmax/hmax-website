@@ -1,0 +1,145 @@
+---
+import SiteLayout from "../layouts/SiteLayout.astro";
+---
+<SiteLayout title="Coaching Attendance | H-MAX ONE" description="Daily H-MAX Coaching student attendance register.">
+  <div class="attendance-page">
+    <header class="page-heading">
+      <div><p class="eyebrow">H-MAX COACHING / DAILY REGISTER</p><h1>Attendance</h1><p class="subheading">Mark student presence for one coaching date.</p></div>
+      <span class="private-tag">Staff access only</span>
+    </header>
+
+    <section class="panel filters" aria-label="Attendance filters">
+      <label>Date <input id="attendance-date" type="date" required /></label>
+      <label>Batch <select id="batch-filter"><option value="">All batches</option></select></label>
+      <label class="search-label">Search student <input id="attendance-search" type="search" placeholder="Name or student ID" /></label>
+      <button id="mark-visible-present" class="quiet" type="button">Mark shown present</button>
+    </section>
+
+    <section class="panel roster-panel">
+      <div class="roster-heading"><div><p class="eyebrow">ACTIVE STUDENTS</p><h2 id="roster-title">Attendance roster</h2></div><button id="reload-roster" class="quiet" type="button">Refresh</button></div>
+      <p id="attendance-message" class="message" role="status">Loading the secure attendance roster…</p>
+      <div class="table-wrap"><table><thead><tr><th>Student</th><th>Class / Batch</th><th>Attendance status</th></tr></thead><tbody id="attendance-rows"></tbody></table></div>
+      <div class="save-row"><small>Only changed marks are saved. Repeating a save request resumes the same operation.</small><button id="save-attendance" class="primary" type="button" disabled>Save attendance</button></div>
+    </section>
+  </div>
+</SiteLayout>
+
+<script>
+  type AttendanceStudent = { studentCode: string; fullName?: string; className?: string; batchName?: string; status?: string; markedAt?: string | null };
+  type PendingAttempt = { requestId: string; date: string; records: Array<{ studentCode: string; status: string }> };
+  const dateInput = document.querySelector<HTMLInputElement>("#attendance-date")!;
+  const batchFilter = document.querySelector<HTMLSelectElement>("#batch-filter")!;
+  const searchInput = document.querySelector<HTMLInputElement>("#attendance-search")!;
+  const rows = document.querySelector<HTMLTableSectionElement>("#attendance-rows")!;
+  const message = document.querySelector<HTMLParagraphElement>("#attendance-message")!;
+  const saveButton = document.querySelector<HTMLButtonElement>("#save-attendance")!;
+  const markVisibleButton = document.querySelector<HTMLButtonElement>("#mark-visible-present")!;
+  let students: AttendanceStudent[] = [];
+  let originalStatuses = new Map<string, string>();
+  let pendingAttempt: PendingAttempt | null = null;
+
+  function todayLocal() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  }
+  function visibleStudents() {
+    const term = searchInput.value.trim().toLowerCase();
+    return students.filter((student) => (!batchFilter.value || student.batchName === batchFilter.value) && [student.fullName, student.studentCode, student.className, student.batchName].some((value) => String(value ?? "").toLowerCase().includes(term)));
+  }
+  function changedRecords() {
+    return [...rows.querySelectorAll<HTMLSelectElement>("select[data-student-code]")]
+      .filter((select) => select.value && select.value !== (originalStatuses.get(select.dataset.studentCode!) ?? ""))
+      .map((select) => ({ studentCode: select.dataset.studentCode!, status: select.value }));
+  }
+  function syncControls() {
+    for (const input of [dateInput, batchFilter, searchInput, markVisibleButton]) input.disabled = Boolean(pendingAttempt);
+    for (const select of rows.querySelectorAll<HTMLSelectElement>("select[data-student-code]")) select.disabled = Boolean(pendingAttempt);
+    saveButton.disabled = pendingAttempt ? false : changedRecords().length === 0;
+    saveButton.textContent = pendingAttempt ? "Retry same save" : "Save attendance";
+  }
+  function render() {
+    rows.replaceChildren();
+    for (const student of visibleStudents()) {
+      const row = document.createElement("tr");
+      const identity = document.createElement("td");
+      const name = document.createElement("strong");
+      name.textContent = student.fullName || "Unnamed student";
+      const code = document.createElement("small");
+      code.textContent = student.studentCode;
+      identity.append(name, code);
+      const classBatch = document.createElement("td");
+      classBatch.textContent = [student.className, student.batchName].filter(Boolean).join(" · ") || "—";
+      const statusCell = document.createElement("td");
+      const select = document.createElement("select");
+      select.dataset.studentCode = student.studentCode;
+      select.setAttribute("aria-label", `Attendance status for ${student.fullName || student.studentCode}`);
+      for (const [label, value] of [["Not marked", ""], ["Present", "PRESENT"], ["Absent", "ABSENT"], ["Late", "LATE"], ["Excused", "EXCUSED"]]) select.add(new Option(label, value));
+      select.value = student.status || "";
+      select.addEventListener("change", syncControls);
+      statusCell.append(select);
+      row.append(identity, classBatch, statusCell);
+      rows.append(row);
+    }
+    document.querySelector("#roster-title")!.textContent = `${visibleStudents().length} student(s) shown`;
+    syncControls();
+  }
+  async function loadRoster() {
+    if (pendingAttempt) return;
+    message.textContent = "Loading the secure attendance roster…";
+    message.dataset.state = "loading";
+    rows.replaceChildren();
+    try {
+      const url = new URL("/api/attendance", window.location.origin);
+      url.searchParams.set("date", dateInput.value);
+      const response = await fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not load attendance.");
+      students = Array.isArray(data.students) ? data.students : [];
+      originalStatuses = new Map(students.map((student) => [student.studentCode, student.status || ""]));
+      batchFilter.replaceChildren(new Option("All batches", ""), ...data.batches.map((batch: string) => new Option(batch, batch)));
+      message.textContent = students.length ? "Attendance is private to authorized coaching staff." : "No active students were found for this date and batch.";
+      message.dataset.state = students.length ? "ok" : "empty";
+      render();
+    } catch (error) {
+      message.textContent = error instanceof Error ? error.message : "Could not load attendance.";
+      message.dataset.state = "error";
+      syncControls();
+    }
+  }
+  dateInput.addEventListener("change", () => void loadRoster());
+  batchFilter.addEventListener("change", render);
+  searchInput.addEventListener("input", render);
+  document.querySelector("#reload-roster")?.addEventListener("click", () => void loadRoster());
+  markVisibleButton.addEventListener("click", () => {
+    const visibleCodes = new Set(visibleStudents().map((student) => student.studentCode));
+    for (const select of rows.querySelectorAll<HTMLSelectElement>("select[data-student-code]")) if (visibleCodes.has(select.dataset.studentCode!)) select.value = "PRESENT";
+    syncControls();
+  });
+  saveButton.addEventListener("click", async () => {
+    pendingAttempt ??= { requestId: crypto.randomUUID(), date: dateInput.value, records: changedRecords() };
+    saveButton.disabled = true;
+    message.textContent = "Saving attendance and audit events…";
+    message.dataset.state = "loading";
+    syncControls();
+    try {
+      const response = await fetch("/api/attendance", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(pendingAttempt) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Attendance could not be saved.");
+      message.textContent = `Attendance saved. ${data.saved} mark(s) recorded; ${data.unchanged} already completed.`;
+      message.dataset.state = "ok";
+      pendingAttempt = null;
+      await loadRoster();
+    } catch (error) {
+      message.textContent = (error instanceof Error ? error.message : "Attendance could not be saved.") + " Retry the same save to resume it.";
+      message.dataset.state = "error";
+    } finally {
+      syncControls();
+    }
+  });
+  dateInput.value = todayLocal();
+  void loadRoster();
+</script>
+
+<style>
+  .attendance-page{max-width:1180px;margin:auto;padding:32px 34px 44px;color:#17243a}.page-heading,.roster-heading,.save-row{display:flex;align-items:center;justify-content:space-between;gap:16px}.eyebrow{margin:0 0 8px;color:#8292a8;font-size:9px;letter-spacing:1.5px;font-weight:800}h1{margin:0;font-size:30px;letter-spacing:-.7px}h2{margin:0;font-size:18px}.subheading{margin:8px 0 0;color:#718096;font-size:13px}.private-tag{padding:8px 10px;background:#eaf6ef;color:#24764b;border-radius:7px;font-size:10px;font-weight:700}.panel{margin:20px 0;background:#fff;border:1px solid #e7ecf3;border-radius:12px;padding:20px;box-shadow:0 3px 14px #1d355708}.filters{display:grid;grid-template-columns:180px 220px minmax(180px,1fr) auto;align-items:end;gap:12px}label{display:flex;flex-direction:column;gap:7px;color:#52647a;font-size:11px;font-weight:700}input,select{min-width:0;border:1px solid #dce3ed;border-radius:7px;padding:10px 11px;background:white;color:#1d2d44;font:12px Arial}input:focus,select:focus{outline:2px solid #5478a8;outline-offset:1px}.quiet,.primary{border-radius:8px;padding:10px 13px;font-size:11px;font-weight:700;cursor:pointer}.quiet{border:1px solid #dce3ed;background:white;color:#40536c}.primary{border:0;background:#173967;color:white}.primary:disabled{opacity:.5;cursor:not-allowed}.message{padding:11px 13px;border-radius:7px;background:#f1f5fa;color:#526780;font-size:11px;line-height:1.5}.message[data-state=ok]{background:#edf7f1;color:#26734c}.message[data-state=error]{background:#fff0ef;color:#a13b35}.message[data-state=empty]{background:#fbf4e4;color:#8a6a2b}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;min-width:570px}th{padding:11px;background:#f7f9fc;color:#718096;font-size:10px}td{padding:11px;border-bottom:1px solid #edf0f5;color:#46566c;font-size:11px}td strong,td small{display:block}td strong{color:#1d3557;font-size:12px}td small{margin-top:4px;color:#8a97a8;font-size:9px}.save-row{padding-top:16px}.save-row small{max-width:600px;color:#8290a2;font-size:10px;line-height:1.5}@media(max-width:820px){.filters{grid-template-columns:1fr 1fr}.search-label{grid-column:1/-1}}@media(max-width:560px){.attendance-page{padding:20px 13px}.page-heading{align-items:flex-start;flex-direction:column}.panel{padding:14px}.filters{grid-template-columns:1fr}.search-label{grid-column:auto}.save-row{align-items:flex-start;flex-direction:column}}
+</style>

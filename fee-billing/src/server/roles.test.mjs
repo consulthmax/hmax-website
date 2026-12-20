@@ -29,6 +29,8 @@ test("returns the reviewed default permissions for current workspace roles", () 
     "RECORD_PAYMENTS",
     "VIEW_REPORTS",
   ]);
+  assert.deepEqual(defaultPermissionsForRole("teacher"), ["VIEW_OWN_BATCH", "VIEW_ATTENDANCE", "MANAGE_ATTENDANCE"]);
+  assert.ok(defaultPermissionsForRole("manager")?.includes("VIEW_ATTENDANCE"));
   assert.deepEqual(defaultPermissionsForRole("unknown"), null);
 });
 
@@ -39,4 +41,6 @@ test("requires a stored permission allowed for that role", () => {
   assert.equal(hasAnyStaffPermission("accountant", ["MANAGE_STAFF"], ["MANAGE_STAFF"]), false);
   assert.equal(hasAnyStaffPermission("owner", [], ["MANAGE_STAFF"]), false);
   assert.equal(hasAnyStaffPermission("teacher", ["VIEW_OWN_BATCH"], ["VIEW_REPORTS"]), false);
+  assert.equal(hasAnyStaffPermission("teacher", ["MANAGE_ATTENDANCE"], ["MANAGE_ATTENDANCE"]), true);
+  assert.equal(hasAnyStaffPermission("teacher", ["VIEW_ATTENDANCE"], ["VIEW_ATTENDANCE"]), true);
 });

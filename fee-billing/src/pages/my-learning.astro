@@ -1,0 +1,72 @@
+---
+import SiteLayout from "../layouts/SiteLayout.astro";
+---
+<SiteLayout title="My Learning | H-MAX ONE" description="Private H-MAX Coaching student records.">
+  <main class="portal">
+    <header class="heading"><div><p class="eyebrow">H-MAX COACHING / STUDENT PORTAL</p><h1>My learning</h1><p class="muted">Your own coaching fee and attendance records.</p></div><span class="private">Private account</span></header>
+    <p id="portal-message" class="message" role="status">Checking your student account…</p>
+    <section id="profile" class="panel profile" hidden></section>
+    <section id="fee" class="panel" hidden>
+      <div class="panel-heading"><div><p class="eyebrow">FEE ACCOUNT</p><h2>Fee summary</h2></div><div class="balance"><small>Current due</small><strong id="fee-balance">₹0</strong></div></div>
+      <p id="monthly-fee" class="hint"></p>
+      <div class="table-wrap"><table><thead><tr><th>Date</th><th>Details</th><th>Debit</th><th>Credit</th><th>Reference</th></tr></thead><tbody id="fee-rows"></tbody></table></div>
+    </section>
+    <section id="attendance" class="panel" hidden>
+      <div class="panel-heading"><div><p class="eyebrow">COACHING ATTENDANCE</p><h2>Attendance history</h2></div></div>
+      <div class="table-wrap"><table><thead><tr><th>Date</th><th>Status</th></tr></thead><tbody id="attendance-rows"></tbody></table></div>
+    </section>
+    <section class="grid">
+      <article class="panel pending"><p class="eyebrow">RESULTS</p><h2>Tests and marks</h2><p>Results are not connected yet. H-MAX will show them here after the results module is ready.</p></article>
+      <article class="panel pending"><p class="eyebrow">STUDY MATERIAL</p><h2>Allowed library</h2><p>The digital study library is not connected yet. No files are shared from this page currently.</p></article>
+    </section>
+  </main>
+</SiteLayout>
+<script>
+  type PortalData = {
+    student: { studentCode: string; fullName?: string; className?: string; batchName?: string; monthlyFee: number };
+    fee: { balance: number; entries: Array<{ entryDate?: string; billingMonth?: string; description?: string; debit: number; credit: number; referenceCode?: string }> };
+    attendance: Array<{ attendanceDate?: string; status?: string }>;
+  };
+  const message = document.querySelector<HTMLParagraphElement>("#portal-message")!;
+  const money = (value: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(value);
+  const day = (value?: string) => value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toLocaleDateString("en-IN") : "—";
+  function cell(row: HTMLTableRowElement, value: unknown) { const td = document.createElement("td"); td.textContent = String(value ?? "—"); row.append(td); }
+  async function load() {
+    try {
+      const response = await fetch("/api/student-portal", { credentials: "same-origin", headers: { Accept: "application/json" } });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Your student records could not be loaded.");
+      const portal = data as PortalData;
+      message.textContent = "Only the student record linked to this signed-in account is shown.";
+      message.dataset.state = "ok";
+      const profile = document.querySelector<HTMLElement>("#profile")!;
+      profile.hidden = false;
+      profile.replaceChildren();
+      const name = document.createElement("strong"); name.textContent = portal.student.fullName || "Student";
+      const details = document.createElement("span"); details.textContent = [portal.student.studentCode, portal.student.className, portal.student.batchName].filter(Boolean).join(" · ");
+      profile.append(name, details);
+      document.querySelector<HTMLElement>("#fee")!.hidden = false;
+      document.querySelector<HTMLElement>("#attendance")!.hidden = false;
+      document.querySelector<HTMLElement>("#fee-balance")!.textContent = money(portal.fee.balance);
+      document.querySelector<HTMLElement>("#monthly-fee")!.textContent = `Monthly fee: ${money(portal.student.monthlyFee)}`;
+      const feeRows = document.querySelector<HTMLTableSectionElement>("#fee-rows")!;
+      feeRows.replaceChildren();
+      for (const entry of portal.fee.entries) {
+        const row = document.createElement("tr");
+        cell(row, day(entry.entryDate)); cell(row, entry.description || entry.billingMonth || "Fee account"); cell(row, entry.debit ? money(entry.debit) : "—"); cell(row, entry.credit ? money(entry.credit) : "—"); cell(row, entry.referenceCode || "—"); feeRows.append(row);
+      }
+      if (!portal.fee.entries.length) { const row = document.createElement("tr"); const td = document.createElement("td"); td.colSpan = 5; td.textContent = "No fee entries yet."; row.append(td); feeRows.append(row); }
+      const attendanceRows = document.querySelector<HTMLTableSectionElement>("#attendance-rows")!;
+      attendanceRows.replaceChildren();
+      for (const mark of portal.attendance) { const row = document.createElement("tr"); cell(row, day(mark.attendanceDate)); cell(row, mark.status || "—"); attendanceRows.append(row); }
+      if (!portal.attendance.length) { const row = document.createElement("tr"); const td = document.createElement("td"); td.colSpan = 2; td.textContent = "No attendance entries yet."; row.append(td); attendanceRows.append(row); }
+    } catch (error) {
+      message.textContent = error instanceof Error ? error.message : "Your student records could not be loaded.";
+      message.dataset.state = "error";
+    }
+  }
+  void load();
+</script>
+<style>
+  .portal{max-width:1120px;margin:auto;padding:32px 34px;color:#17243a}.heading,.panel-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}.eyebrow{margin:0 0 8px;color:#8292a8;font-size:9px;letter-spacing:1.5px;font-weight:800}h1{margin:0;font-size:30px}h2{margin:0;font-size:18px}.muted{color:#738298;font-size:13px}.private{padding:8px 10px;border-radius:7px;background:#eaf6ef;color:#24764b;font-size:10px;font-weight:700}.message{padding:12px;border-radius:8px;background:#f1f5fa;color:#526780;font-size:12px}.message[data-state=ok]{background:#edf7f1;color:#26734c}.message[data-state=error]{background:#fff0ef;color:#a13b35}.panel{margin:18px 0;padding:20px;border:1px solid #e7ecf3;border-radius:12px;background:white;box-shadow:0 3px 14px #1d355708}.profile{display:flex;flex-direction:column;gap:5px}.profile strong{font-size:17px}.profile span,.hint{font-size:11px;color:#77869a}.balance{display:flex;flex-direction:column;text-align:right}.balance small{font-size:10px;color:#8292a8}.balance strong{font-size:22px;color:#173967}.hint{margin:12px 0}.table-wrap{overflow:auto}table{width:100%;min-width:480px;border-collapse:collapse;text-align:left}th{padding:10px;background:#f7f9fc;color:#718096;font-size:10px}td{padding:11px;border-bottom:1px solid #edf0f5;color:#46566c;font-size:11px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.pending p:last-child{font-size:12px;line-height:1.6;color:#718096}@media(max-width:640px){.portal{padding:21px 14px}.heading{align-items:flex-start;flex-direction:column}.panel{padding:15px}.grid{grid-template-columns:1fr}}
+</style>

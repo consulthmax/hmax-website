@@ -6,7 +6,7 @@
     "astro": "astro",
     "dev": "wix dev",
     "build": "wix build",
-    "test": "node --test src/server/request-guards.test.mjs src/server/roles.test.mjs src/server/payment-reconciliation.test.mjs src/server/student-pagination.test.mjs",
+    "test": "node --test src/server/request-guards.test.mjs src/server/roles.test.mjs src/server/payment-reconciliation.test.mjs src/server/student-pagination.test.mjs src/server/attendance-core.test.mjs src/server/student-portal-core.test.mjs",
     "typecheck": "tsc --noEmit",
     "wix": "wix",
     "preview": "wix preview",

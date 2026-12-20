@@ -23,8 +23,11 @@ const currentPath = Astro.url.pathname;
         </a>
         <div class="side-label">WORKSPACE</div>
         <a class:list={["side-link", { active: currentPath === "/" }]} href="/" aria-current={currentPath === "/" ? "page" : undefined}><span>▦</span> Overview</a>
+        <a class:list={["side-link", { active: currentPath.startsWith("/my-learning") }]} href="/my-learning" aria-current={currentPath.startsWith("/my-learning") ? "page" : undefined}><span>◎</span> My learning</a>
         <div class="side-label">MANAGEMENT</div>
         <a class:list={["side-link", { active: currentPath.startsWith("/students") }]} href="/students" aria-current={currentPath.startsWith("/students") ? "page" : undefined}><span>♙</span> Students</a>
+        <a class:list={["side-link", { active: currentPath.startsWith("/attendance") }]} href="/attendance" aria-current={currentPath.startsWith("/attendance") ? "page" : undefined}><span>✓</span> Attendance</a>
+        <a class:list={["side-link", { active: currentPath.startsWith("/attendance-report") }]} href="/attendance-report" aria-current={currentPath.startsWith("/attendance-report") ? "page" : undefined}><span>▥</span> Attendance report</a>
         <a class:list={["side-link", { active: currentPath.startsWith("/billing") }]} href="/billing"><span>▤</span> Monthly billing</a>
         <a class:list={["side-link", { active: currentPath.startsWith("/ledger") }]} href="/ledger"><span>▥</span> Fee ledger</a>
         <a class:list={["side-link", { active: currentPath.startsWith("/payments") }]} href="/payments"><span>₹</span> Payments & receipts</a>
