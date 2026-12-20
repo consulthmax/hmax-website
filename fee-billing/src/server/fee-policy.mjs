@@ -9,6 +9,11 @@ function isHigherClass(value) {
   return /\b(?:class\s*)?(?:8|9|10|viii|ix|x)\b/.test(text);
 }
 
+export function currentIndiaBillingMonth(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit" }).formatToParts(now);
+  return `${parts.find((part) => part.type === "year").value}-${parts.find((part) => part.type === "month").value}`;
+}
+
 export function resolveStudentMonthlyFee(student, billingMonth, policy) {
   if (!MONTH_RE.test(billingMonth) || !policy || !MONTH_RE.test(policy.effectiveFrom?.slice(0, 7) ?? "")) return null;
   const storedFee = Number(student?.monthlyFee);
