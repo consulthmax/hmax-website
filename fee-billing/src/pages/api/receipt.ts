@@ -19,7 +19,9 @@ export const GET:APIRoute=async({url})=>{
   const a=await authorize();if(!a.ok)return json({error:a.error},a.status);
   const receiptNo=(url.searchParams.get("receiptNo")??"").trim().toUpperCase();
   if(!/^HMX-RCP-\d{8}-[A-F0-9]{8}$/.test(receiptNo))return json({error:"Enter a valid receipt number."},400);
-  const q=auth.elevate(items.query),r=await q(PAYMENTS).eq("receiptNo",receiptNo).limit(1).find(),p=r.items?.[0] as any;
+  const q=auth.elevate(items.query),r=await q(PAYMENTS).eq("receiptNo",receiptNo).limit(2).find();
+  if(r.items?.length>1)return json({error:"More than one payment record uses this receipt number. Stop and reconcile before printing."},409);
+  const p=r.items?.[0] as any;
   if(!p)return json({error:"Receipt not found."},404);
   return json({receiptNo:p.receiptNo,studentCode:p.studentCode,studentName:p.studentName,amount:p.amount,paymentDate:p.paymentDate,paymentMode:p.paymentMode,referenceNo:p.referenceNo,receivedBy:p.receivedBy,notes:p.notes});
  }catch(e){console.error("GET /api/receipt",e);return json({error:"Unable to load this receipt."},500);}
