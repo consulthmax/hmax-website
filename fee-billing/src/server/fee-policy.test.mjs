@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { defaultStudentMonthlyFee, resolveStudentMonthlyFee } from "./fee-policy.mjs";
+import { currentIndiaBillingMonth, defaultStudentMonthlyFee, resolveStudentMonthlyFee } from "./fee-policy.mjs";
 
 const policy = { baseMonthlyFee: 500, higherClassMonthlyFee: 700, effectiveFrom: "2027-04-01" };
 
@@ -20,4 +20,7 @@ test("suggests new student fee by class and rejects invalid stored rates", () =>
   assert.equal(defaultStudentMonthlyFee({ className: "Class 8" }, policy), 700);
   assert.equal(defaultStudentMonthlyFee({ className: "Class 7" }, policy), 500);
   assert.equal(resolveStudentMonthlyFee({ monthlyFee: "bad" }, "2027-04", policy), null);
+});
+test("uses India time to identify the current billing month", () => {
+  assert.equal(currentIndiaBillingMonth(new Date("2027-03-31T18:30:00.000Z")), "2027-04");
 });

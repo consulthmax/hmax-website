@@ -3,6 +3,8 @@ import { auth } from "@wix/essentials";
 import { items } from "@wix/data";
 import { members } from "@wix/members";
 import { canReadOwnStudentRecords, normalizeStudentCode, summarizeStudentBalance } from "../../server/student-portal-core.mjs";
+import { resolveBillingSettings } from "../../server/billing-settings.mjs";
+import { currentIndiaBillingMonth, resolveStudentMonthlyFee } from "../../server/fee-policy.mjs";
 
 const STAFF = "HmaxStaffRoles";
 const STUDENTS = "HmaxStudents";
@@ -37,9 +39,10 @@ export const GET: APIRoute = async () => {
     const studentResult = await query(STUDENTS).eq("studentCode", studentCode).eq("accountStatus", "ACTIVE").limit(2).find();
     if (studentResult.items?.length !== 1) return json({ error: "The linked student record is missing or inactive. Ask the H-MAX office to review the account." }, 409);
     const student = studentResult.items[0] as any;
-    const [ledgerResult, attendanceResult] = await Promise.all([
+    const [ledgerResult, attendanceResult, settingsResult] = await Promise.all([
       query(LEDGER).eq("studentCode", studentCode).descending("entryDate").limit(1000).find(),
       query(ATTENDANCE).eq("studentCode", studentCode).descending("attendanceDate").limit(1000).find(),
+      query("HmaxSystemSettings").limit(100).find(),
     ]);
     if (ledgerResult.hasNext?.() || attendanceResult.hasNext?.()) {
       return json({ error: "This student's history exceeds the safe 1,000-record view limit. Ask the H-MAX office for a full statement." }, 503);
@@ -59,6 +62,8 @@ export const GET: APIRoute = async () => {
     }));
     const balance = summarizeStudentBalance(ledger);
     if (balance === null || !Number.isFinite(balance)) return json({ error: "The fee ledger contains an invalid entry and cannot be displayed safely." }, 409);
+    const settings = settingsResult.hasNext?.() ? null : resolveBillingSettings((settingsResult.items ?? []).map((item: any) => ({ settingKey: item.settingKey, settingValue: item.settingValue })));
+    const currentMonthlyFee = settings ? resolveStudentMonthlyFee(student, currentIndiaBillingMonth(), settings) : null;
 
     return json({
       student: {
@@ -66,7 +71,7 @@ export const GET: APIRoute = async () => {
         fullName: student.fullName,
         className: student.className,
         batchName: student.batchName,
-        monthlyFee: Number(student.monthlyFee) || 0,
+        currentMonthlyFee,
       },
       fee: { balance: Math.max(0, balance), entries: ledger },
       attendance,

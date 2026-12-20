@@ -24,7 +24,7 @@ import SiteLayout from "../layouts/SiteLayout.astro";
           <label>Batch <input name="batchName" maxlength="80" placeholder="e.g. Evening Batch" /></label>
           <label>Student phone <input name="phone" maxlength="20" inputmode="tel" placeholder="Optional" /></label>
           <label>Guardian phone <input name="guardianPhone" maxlength="20" inputmode="tel" placeholder="Optional" /></label>
-          <label>Monthly fee (₹) <input name="monthlyFee" type="number" min="0" max="100000" step="1" required placeholder="Enter applicable fee" /></label>
+          <label>Starting monthly fee (₹) <input name="monthlyFee" type="number" min="0" max="100000" step="1" required placeholder="Enter applicable fee" /></label>
           <label>Billing starts from <input name="billingStartDate" type="text" inputmode="numeric" autocomplete="off" required placeholder="DD/MM/YYYY" pattern="\d{2}/\d{2}/\d{4}" /></label>
           <label>Admission date <input name="joinedOn" type="text" inputmode="numeric" autocomplete="off" required placeholder="DD/MM/YYYY" pattern="\d{2}/\d{2}/\d{4}" /></label>
           <label class="wide">Notes <textarea name="notes" maxlength="1000" rows="2" placeholder="Optional notes"></textarea></label>
@@ -37,7 +37,7 @@ import SiteLayout from "../layouts/SiteLayout.astro";
     <section class="panel">
       <div class="list-heading"><div><p class="eyebrow">MASTER DATA</p><h2>Registered students</h2></div><input id="student-search" class="search" type="search" placeholder="Search name, ID, class or phone…" aria-label="Search students" /></div>
       <div id="feedback" class="feedback" role="status">Loading secure student records…</div>
-      <div class="table-wrap"><table><thead><tr><th>Student</th><th>Class / Batch</th><th>Contact</th><th>Monthly fee</th><th>Account</th></tr></thead><tbody id="student-rows"></tbody></table></div>
+      <div class="table-wrap"><table><thead><tr><th>Student</th><th>Class / Batch</th><th>Contact</th><th>Current monthly fee</th><th>Account</th></tr></thead><tbody id="student-rows"></tbody></table></div>
       <div class="pagination"><p class="table-foot" id="table-foot">Showing newest student records first.</p><div><button class="quiet" id="previous-page" type="button" disabled>Previous</button><button class="quiet" id="next-page" type="button" disabled>Next</button></div></div>
     </section>
   </div>
@@ -46,7 +46,7 @@ import SiteLayout from "../layouts/SiteLayout.astro";
 <script>
   type Student = {
     _id: string; studentCode?: string; fullName?: string; className?: string;
-    batchName?: string; phone?: string; guardianPhone?: string; monthlyFee?: number;
+    batchName?: string; phone?: string; guardianPhone?: string; monthlyFee?: number; currentMonthlyFee?: number | null;
     billingStatus?: string; accountStatus?: string; joinedOn?: string;
   };
 
@@ -126,7 +126,7 @@ import SiteLayout from "../layouts/SiteLayout.astro";
       tr.append(student);
       tr.append(cell([s.className, s.batchName].filter(Boolean).join(" · ")));
       tr.append(cell([s.phone, s.guardianPhone ? "Guardian: " + s.guardianPhone : ""].filter(Boolean).join(" / ")));
-      tr.append(cell(typeof s.monthlyFee === "number" ? "₹" + s.monthlyFee.toLocaleString("en-IN") : "—"));
+      tr.append(cell(typeof s.currentMonthlyFee === "number" ? "₹" + s.currentMonthlyFee.toLocaleString("en-IN") : "Check fee settings"));
       const status = cell("");
       const badge = document.createElement("span");
       badge.className = "status " + (s.accountStatus === "ACTIVE" ? "active" : "inactive");

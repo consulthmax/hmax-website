@@ -23,7 +23,7 @@ import SiteLayout from "../layouts/SiteLayout.astro";
 </SiteLayout>
 <script>
   type PortalData = {
-    student: { studentCode: string; fullName?: string; className?: string; batchName?: string; monthlyFee: number };
+    student: { studentCode: string; fullName?: string; className?: string; batchName?: string; currentMonthlyFee: number | null };
     fee: { balance: number; entries: Array<{ entryDate?: string; billingMonth?: string; description?: string; debit: number; credit: number; referenceCode?: string }> };
     attendance: Array<{ attendanceDate?: string; status?: string }>;
   };
@@ -48,7 +48,9 @@ import SiteLayout from "../layouts/SiteLayout.astro";
       document.querySelector<HTMLElement>("#fee")!.hidden = false;
       document.querySelector<HTMLElement>("#attendance")!.hidden = false;
       document.querySelector<HTMLElement>("#fee-balance")!.textContent = money(portal.fee.balance);
-      document.querySelector<HTMLElement>("#monthly-fee")!.textContent = `Monthly fee: ${money(portal.student.monthlyFee)}`;
+      document.querySelector<HTMLElement>("#monthly-fee")!.textContent = portal.student.currentMonthlyFee === null
+        ? "Current monthly fee is unavailable. Please ask the H-MAX office to check fee settings."
+        : `Current monthly fee: ${money(portal.student.currentMonthlyFee)}`;
       const feeRows = document.querySelector<HTMLTableSectionElement>("#fee-rows")!;
       feeRows.replaceChildren();
       for (const entry of portal.fee.entries) {
