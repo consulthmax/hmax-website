@@ -1,0 +1,35 @@
+name: Fee billing CI
+
+on:
+  push:
+    paths:
+      - "fee-billing/**"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    paths:
+      - "fee-billing/**"
+      - ".github/workflows/ci.yml"
+
+jobs:
+  fee-billing:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: fee-billing
+    env:
+      WIX_CLIENT_ID: placeholder-client-id
+      WIX_CLIENT_SECRET: placeholder-client-secret
+      WIX_APP_ID: placeholder-app-id
+      WIX_CLIENT_INSTANCE_ID: placeholder-client-instance-id
+      WIX_CLIENT_PUBLIC_KEY: placeholder-client-public-key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: fee-billing/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npx astro build
