@@ -24,12 +24,12 @@ import SiteLayout from "../layouts/SiteLayout.astro";
           <label>Batch <input name="batchName" maxlength="80" placeholder="e.g. Evening Batch" /></label>
           <label>Student phone <input name="phone" maxlength="20" inputmode="tel" placeholder="Optional" /></label>
           <label>Guardian phone <input name="guardianPhone" maxlength="20" inputmode="tel" placeholder="Optional" /></label>
-          <label>Monthly fee (₹) <input name="monthlyFee" type="number" min="0" max="100000" step="1" required value="700" placeholder="Enter applicable fee" /></label>
-          <label>Billing starts from <input name="billingStartDate" type="text" inputmode="numeric" autocomplete="off" required value="01/04/2027" placeholder="DD/MM/YYYY" pattern="\d{2}/\d{2}/\d{4}" /></label>
+          <label>Monthly fee (₹) <input name="monthlyFee" type="number" min="0" max="100000" step="1" required placeholder="Enter applicable fee" /></label>
+          <label>Billing starts from <input name="billingStartDate" type="text" inputmode="numeric" autocomplete="off" required placeholder="DD/MM/YYYY" pattern="\d{2}/\d{2}/\d{4}" /></label>
           <label>Admission date <input name="joinedOn" type="text" inputmode="numeric" autocomplete="off" required placeholder="DD/MM/YYYY" pattern="\d{2}/\d{2}/\d{4}" /></label>
           <label class="wide">Notes <textarea name="notes" maxlength="1000" rows="2" placeholder="Optional notes"></textarea></label>
         </div>
-        <p class="form-hint">The default ₹700 monthly fee applies from 1 April 2027. Enter the student's applicable fee for the billing period.</p>
+        <p id="fee-default-help" class="form-hint">The standard fee and effective date load from private H-MAX billing settings. You can override them for this student.</p>
         <div class="form-actions"><button class="quiet" id="cancel-form" type="button">Cancel</button><button class="primary" id="save-student" type="submit">Save student</button></div>
       </form>
     </section>
@@ -63,12 +63,25 @@ import SiteLayout from "../layouts/SiteLayout.astro";
   let hasNextPage = false;
   let hasMoreBeyondLimit = false;
 
-  function applyFormDefaults() {
+  async function applyFormDefaults() {
     const today = new Date();
-    const localToday = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"), String(today.getDate()).padStart(2, "0")].join("-");
-    (form.elements.namedItem("monthlyFee") as HTMLInputElement).value = "700";
-    (form.elements.namedItem("billingStartDate") as HTMLInputElement).value = "01/04/2027";
+    const feeInput = form.elements.namedItem("monthlyFee") as HTMLInputElement;
+    const billingDateInput = form.elements.namedItem("billingStartDate") as HTMLInputElement;
+    const defaultsHelp = document.querySelector<HTMLElement>("#fee-default-help")!;
+    feeInput.value = "";
+    billingDateInput.value = "";
     (form.elements.namedItem("joinedOn") as HTMLInputElement).value = [String(today.getDate()).padStart(2, "0"), String(today.getMonth() + 1).padStart(2, "0"), today.getFullYear()].join("/");
+    try {
+      const response = await fetch("/api/billing-settings", { credentials: "same-origin", headers: { Accept: "application/json" } });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Billing defaults are unavailable.");
+      const [year, month, day] = String(data.effectiveFrom).split("-");
+      feeInput.value = String(data.defaultMonthlyFee);
+      billingDateInput.value = `${day}/${month}/${year}`;
+      defaultsHelp.textContent = `Standard fee ₹${Number(data.defaultMonthlyFee).toLocaleString("en-IN")} applies from ${day}/${month}/${year}. Change either value for this student when required.`;
+    } catch {
+      defaultsHelp.textContent = "Saved billing defaults could not be loaded. Enter the approved fee and start date for this student.";
+    }
   }
 
   function cell(value: unknown): HTMLTableCellElement {
@@ -137,7 +150,7 @@ import SiteLayout from "../layouts/SiteLayout.astro";
 
   function openForm(open: boolean) {
     formPanel.hidden = !open;
-    if (open) formPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (open) { formPanel.scrollIntoView({ behavior: "smooth", block: "start" }); void applyFormDefaults(); }
   }
 
   document.querySelector("#show-form")?.addEventListener("click", () => openForm(true));
@@ -174,7 +187,6 @@ import SiteLayout from "../layouts/SiteLayout.astro";
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Student could not be saved.");
       form.reset();
-      applyFormDefaults();
       openForm(false);
       await loadStudents(0);
       feedback.textContent = "Student " + (data.student?.studentCode || "") + " saved successfully.";
@@ -188,7 +200,6 @@ import SiteLayout from "../layouts/SiteLayout.astro";
     }
   });
 
-  applyFormDefaults();
   void loadStudents();
 </script>
 
