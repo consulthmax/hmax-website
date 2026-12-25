@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { currentIndiaBillingMonth, defaultStudentMonthlyFee, resolveStudentMonthlyFee } from "./fee-policy.mjs";
+import { resolveBillingSettings } from "./billing-settings.mjs";
 
 const policy = { baseMonthlyFee: 500, higherClassMonthlyFee: 700, effectiveFrom: "2027-04-01" };
 
@@ -23,4 +24,17 @@ test("suggests new student fee by class and rejects invalid stored rates", () =>
 });
 test("uses India time to identify the current billing month", () => {
   assert.equal(currentIndiaBillingMonth(new Date("2027-03-31T18:30:00.000Z")), "2027-04");
+});
+test("uses actual saved billing settings for current rates and preserves the starting fee before April", () => {
+  const savedPolicy = resolveBillingSettings([
+    { settingKey: "DEFAULT_MONTHLY_FEE", settingValue: { amount: 700 } },
+    { settingKey: "DEFAULT_FEE_EFFECTIVE_FROM", settingValue: { date: "2027-04-01" } },
+  ]);
+  assert.ok(savedPolicy);
+  assert.equal(resolveStudentMonthlyFee({ monthlyFee: 525, className: "Class 10" }, "2027-03", savedPolicy), 525);
+  assert.equal(resolveStudentMonthlyFee({ monthlyFee: 500, className: "Class 8" }, "2027-04", savedPolicy), 700);
+  assert.equal(resolveStudentMonthlyFee({ monthlyFee: 500, className: "Class 9" }, "2027-04", savedPolicy), 700);
+  assert.equal(resolveStudentMonthlyFee({ monthlyFee: 500, className: "Class 10" }, "2027-04", savedPolicy), 700);
+  assert.equal(resolveStudentMonthlyFee({ monthlyFee: 500, className: "Class 7" }, "2027-04", savedPolicy), 500);
+  assert.equal(resolveStudentMonthlyFee({ monthlyFee: 500, className: "Class 10", batchName: "Competition Batch" }, "2027-04", savedPolicy), 500);
 });
