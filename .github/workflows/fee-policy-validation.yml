@@ -9,7 +9,7 @@ on:
       - ".github/workflows/fee-policy-validation.yml"
   pull_request:
     branches:
-      - codex/setup-agents-clean
+      - codex/hmax-one-manager
     paths:
       - "fee-billing/**"
       - ".github/workflows/fee-policy-validation.yml"
