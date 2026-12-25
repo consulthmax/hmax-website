@@ -5,6 +5,34 @@
 **Branch:** `codex/hmax-one-manager` (tracks `origin/codex/hmax-one-manager`)  
 **Scope:** Repository, tracked app/configuration, branch history, local checks, and a read-only Wix site/CMS schema inventory. No collection items or production settings were changed.
 
+## Current verified position
+
+- GitHub remote `origin` is `https://github.com/consulthmax/hmax-website.git`. A fresh fetch of `codex/hmax-one-manager` succeeded; local and remote both point to `8b875a6` and are even. The local worktree was clean before this audit update.
+- Local `main` is at `69a45d0`; the feature branch is 65 commits ahead and has no commits absent from the feature branch's ancestry. Do not merge this branch into `main` without review and owner approval.
+- No Wix release, production deployment, paid service, or new CMS write was performed during this audit. Existing earlier additive schema work is documented below.
+- The application builds locally and the current unit suite has 31 checks; authenticated live-user flows and current production records have not been used as test data.
+
+## Full system status
+
+| Area | Current state | Main remaining work |
+| --- | --- | --- |
+| Public website | Existing responsive one-page marketing site at repository root | Confirm ownership/deployment relationship to the Wix app; preserve current site behaviour |
+| Coaching fees | Student register, monthly billing, payment receipts, student ledger, current dues display, fee policy and reconciliation exist locally | Validate end-to-end in a safe preview with a dedicated test account; design a controlled opening-balance process if current dues are not already in the ledger; improve pagination for long payment histories |
+| Coaching attendance | Batch-scoped staff access, attendance and monthly summary exist; `HmaxAttendance` was added earlier | Verify signed-in teacher flow; a unique attendance-key index is not configured, and schema changes are waiting for a backup-retention path |
+| Student portal | Own-record fee and attendance route exists; unauthenticated access is blocked | Authenticated own-account test is pending; study material and results panels are placeholders |
+| Study material and weekly tests | Requirement is recorded only | Add uploads, class/batch access, weekly questions, submission and results in the existing portal after safe storage and backup design |
+| Consultancy | Requirement only; no CRM/application routes found | Enquiry, follow-up, counselling, application and document/payment workflows |
+| Internet Cafe | Requirement only; no service/job-ticket routes found | Service rates, orders, job status, collection and daily close |
+| Shared management | Current owner dashboard is fee-oriented; staff roles exist | Business separation, staff attendance/payroll/tasks, expenses, cash/bank/UPI and consolidated reports |
+| Instagram automation | No automation code or post records found in this repository | Locate the existing automation before planning its owner-only report integration; do not duplicate it |
+
+## Security and delivery risks
+
+- Financial and staff routes check member identity and server-side permissions; mutation routes use the shared same-origin JSON guard. Multi-collection payment writes are sequential and retry-aware, not transactionally atomic. Simultaneous duplicate requests still need uniqueness/locking support before race-safe claims are made.
+- Student and guardian contact fields, payment notes/references and some request text are marked unencrypted in the Wix CMS schema inventory. No student/payment values were opened during this audit. Review this before adding document storage or changing retention.
+- Three manual Wix CMS backup slots were already occupied. Do not add a collection, field or index until the owner selects a safe backup-retention approach and the chosen backup is confirmed ready.
+- No current live student/fee data was imported or rewritten. Existing dues can only be relied on if they are already represented in `HmaxFeeLedger`; verify against the owner's current register before any bulk backfill.
+
 The owner's complete business scope and operating constraints are recorded in [HMAX_ONE_MASTER_REQUIREMENTS.md](HMAX_ONE_MASTER_REQUIREMENTS.md).
 
 ## Audit findings
@@ -69,6 +97,7 @@ The owner's complete business scope and operating constraints are recorded in [H
 - Fee workflow follow-up: payment and student-ledger dropdowns now page through the student register instead of silently showing only its first 100 records. If the register exceeds the safe 10,000-record navigation boundary, the UI reports the limit rather than presenting a partial list as complete. Latest checks: 29/29 tests, TypeScript check and Astro build pass. No Wix student, payment or ledger data was changed.
 - Payment entry now displays the selected student's current outstanding balance from the existing protected fee-ledger endpoint, including clear loading and error text. This is read-only and does not change the saved balance or constrain partial payment amounts. Latest checks after this UI change: 29/29 tests, TypeScript check and Astro build pass. No live CMS values changed.
 - Receipt integrity follow-up: payment reconciliation now compares payment date as well as receipt number, student and amount. Receipt lookup stops if the same receipt number appears more than once instead of silently printing the first match. Latest verification: 30/30 tests, TypeScript check and Astro build pass. Checks were local; live customer/payment records were not read or changed.
+- Fee display follow-up: student register and student portal now calculate the current monthly rate using the same saved fee policy as billing, including the April 2027 class change. If the private fee settings cannot be read, the screen says so instead of showing a misleading saved amount. The student's saved starting fee and old ledger remain untouched.
 - Added a month-wise, batch-wise attendance summary from the existing `HmaxAttendance` collection. It returns counts by PRESENT/ABSENT/LATE/EXCUSED, omits student identifiers, rejects duplicate/invalid rows, and stops rather than showing partial totals above 1,000 rows. Teachers see only their assigned batches. No new CMS schema was needed. The collection inventory has no assessment/results collection, and the site's three on-demand backup slots are full; avoid a results schema write until an owner-approved backup-retention path is available.
 - No repository source test existed before this work. Wix CMS schema received additive optional fields only; no Wix item values or student records were changed. No production release or paid service was used. Build output is local; ignored `node_modules` remain.
 

@@ -5,6 +5,8 @@ import { members } from "@wix/members";
 import { mutationRequestError } from "../../server/request-guards.mjs";
 import { hasAnyStaffPermission, normalizeStaffRole } from "../../server/roles.mjs";
 import { parseStudentOffset, STUDENT_MAX_OFFSET, STUDENT_PAGE_SIZE } from "../../server/student-pagination.mjs";
+import { resolveBillingSettings } from "../../server/billing-settings.mjs";
+import { currentIndiaBillingMonth, resolveStudentMonthlyFee } from "../../server/fee-policy.mjs";
 
 const STUDENTS = "HmaxStudents";
 const STAFF = "HmaxStaffRoles";
@@ -81,11 +83,12 @@ export const GET: APIRoute = async ({ url }) => {
     if (url.searchParams.has("offset") && Number(url.searchParams.get("offset")) > STUDENT_MAX_OFFSET) {
       return json({ error: "Student register page is beyond the safe navigation limit." }, 400);
     }
-    const result = await elevatedQuery(STUDENTS)
-      .descending("_createdDate")
-      .skip(offset)
-      .limit(STUDENT_PAGE_SIZE)
-      .find();
+    const [result, settingsResult] = await Promise.all([
+      elevatedQuery(STUDENTS).descending("_createdDate").skip(offset).limit(STUDENT_PAGE_SIZE).find(),
+      elevatedQuery("HmaxSystemSettings").limit(100).find(),
+    ]);
+    const settings = settingsResult.hasNext?.() ? null : resolveBillingSettings((settingsResult.items ?? []).map((item: any) => ({ settingKey: item.settingKey, settingValue: item.settingValue })));
+    const billingMonth = currentIndiaBillingMonth();
 
     const students = (result.items ?? []).map((item: Record<string, unknown>) => ({
       _id: item._id,
@@ -96,6 +99,7 @@ export const GET: APIRoute = async ({ url }) => {
       phone: item.phone,
       guardianPhone: item.guardianPhone,
       monthlyFee: item.monthlyFee,
+      currentMonthlyFee: settings ? resolveStudentMonthlyFee(item, billingMonth, settings) : null,
       billingStatus: item.billingStatus,
       accountStatus: item.accountStatus,
       joinedOn: item.joinedOn,
